@@ -34,6 +34,7 @@
   let timerIntervalId = null;
   let activeTickStartMs = null;
   let activeTickQId = null;
+  let unsubLive = null;
 
   function dataRef() {
     return window.SeriesChapterData || { QUESTIONS: [], SECTIONS: [] };
@@ -211,6 +212,10 @@
             </div>
 
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button id="nsLivePill" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold tabular-nums transition" title="Live Students">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="nsLiveCount">1</span>
+              </button>
               <div id="headerStreakPill" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                 <span>🔥</span>
                 <span id="headerStreakCount">0</span>
@@ -239,6 +244,20 @@
               <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"></button>
               <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700"></button>
             </div>
+          </div>
+        </div>
+
+        <!-- Live Students Quick Modal inside Chapter 1 -->
+        <div id="nsLiveModal" role="dialog" aria-modal="true" class="fixed inset-0 z-50 bg-slate-900/50 modal-backdrop hidden items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 animate-pop space-y-3 max-h-[82vh] flex flex-col">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <h3 id="lblNsLiveModalTitle" class="text-base font-extrabold text-slate-900"></h3>
+              </div>
+              <button id="nsLiveModalCloseBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">✕</button>
+            </div>
+            <div id="nsLiveModalList" class="overflow-y-auto space-y-2 pr-1"></div>
           </div>
         </div>
 
@@ -743,6 +762,96 @@
     appState.scrollPositions[currentView] = Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0));
   }
 
+  function computeSectionStats() {
+    const secStats = {};
+    appState.savedSets.forEach(s => {
+      if (!s || !Array.isArray(s.questionIds)) return;
+      s.questionIds.forEach(qId => {
+        const q = getQuestionById(qId);
+        const rec = s.answers ? s.answers[qId] : null;
+        if (!q || !rec || rec.userAnswer === null) return;
+        const cat = q.categories && q.categories[0] ? q.categories[0] : 'basic';
+        if (!secStats[cat]) secStats[cat] = { solved: 0, correct: 0 };
+        secStats[cat].solved += 1;
+        if (rec.isCorrect) secStats[cat].correct += 1;
+      });
+    });
+    if (appState.activeSession && appState.activeSession.answers) {
+      Object.entries(appState.activeSession.answers).forEach(([qId, rec]) => {
+        const q = getQuestionById(qId);
+        if (!q || !rec || rec.userAnswer === null) return;
+        const cat = q.categories && q.categories[0] ? q.categories[0] : 'basic';
+        if (!secStats[cat]) secStats[cat] = { solved: 0, correct: 0 };
+        secStats[cat].solved += 1;
+        if (rec.isCorrect) secStats[cat].correct += 1;
+      });
+    }
+    return secStats;
+  }
+
+  function pushLiveActivity() {
+    if (!window.TrishaktiLive) return;
+    let label = 'Ch 01: Series (Sections)';
+    let secKey = null;
+    if (currentView === 'practice' && appState.activeSession) {
+      const s = appState.activeSession;
+      const qId = s.questionIds[s.currentIndex];
+      const q = getQuestionById(qId);
+      secKey = q && q.categories && q.categories[0] ? q.categories[0] : (s.sectionId !== 'all_mixed' ? s.sectionId : 'basic');
+      const sec = dataRef().SECTIONS.find(item => item.id === s.sectionId);
+      label = `Ch 01: ${sec ? sec.titleEn : 'Series'} (Q${s.currentIndex + 1}/${s.questionIds.length})`;
+    } else if (currentView === 'summary') {
+      label = 'Ch 01: Viewing Scoreboard';
+    } else if (currentView === 'saved') {
+      label = 'Ch 01: Saved Sets';
+    } else if (currentView === 'review') {
+      label = 'Ch 01: Reviewing Solutions';
+    }
+    window.TrishaktiLive.setActivity(`series:${currentView}`, label, secKey);
+  }
+
+  function renderNsLiveUi(onlineRows) {
+    const countEl = el('nsLiveCount');
+    const modal = el('nsLiveModal');
+    const listEl = el('nsLiveModalList');
+    const titleEl = el('lblNsLiveModalTitle');
+    const rows = Array.isArray(onlineRows) ? onlineRows : [];
+    const me = currentUser;
+    const myUid = me ? me.uid : null;
+    let display = [...rows];
+    if (me && !display.some(r => r.student_id === myUid)) {
+      display.unshift({
+        student_id: myUid,
+        student_name: me.displayName,
+        current_activity: 'Ch 01: Series',
+        session_time_sec: window.TrishaktiLive ? window.TrishaktiLive.getMySessionSec() : 0,
+        is_online: true
+      });
+    }
+    if (countEl) countEl.textContent = String(display.length);
+    if (titleEl) titleEl.textContent = tr(`Live Students (${display.length})`, `लाइव स्टूडेंट्स (${display.length})`);
+    if (listEl && modal && !modal.classList.contains('hidden')) {
+      listEl.innerHTML = display.map(row => {
+        const isMe = Boolean(myUid && row.student_id === myUid);
+        const sec = window.TrishaktiLive ? window.TrishaktiLive.getEstimatedSessionSec(row) : (Number(row.session_time_sec) || 0);
+        const dur = window.TrishaktiLive ? window.TrishaktiLive.formatDuration(sec) : `${sec}s`;
+        return `
+          <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border ${isMe ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="font-bold text-slate-900 text-sm truncate">${esc(row.student_name || 'Student')}</span>
+                ${isMe ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">${esc(tr('You', 'आप'))}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-slate-600 truncate">${esc(row.current_activity || '')}</div>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs font-extrabold tabular-nums shrink-0">⏱ ${esc(dur)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
   function saveState() {
     const uid = currentUser ? currentUser.uid : 'guest';
     appState.lastView = currentView;
@@ -1022,6 +1131,7 @@
     if (viewName === 'summary') refreshSummaryLanguage();
 
     saveState();
+    pushLiveActivity();
     if (isRestore) {
       const savedY = (appState.scrollPositions && appState.scrollPositions[viewName]) || 0;
       window.TrishaktiStorage.restoreScrollSoon(savedY);
@@ -1468,6 +1578,15 @@
     }
 
     saveState();
+    if (window.TrishaktiLive) {
+      window.TrishaktiLive.syncChapterStats({
+        totalSolved: appState.stats.totalSolved,
+        totalCorrect: appState.stats.totalCorrect,
+        bestStreak: appState.stats.bestStreak,
+        savedSetsCount: appState.savedSets.length,
+        sectionStats: computeSectionStats()
+      });
+    }
     renderPracticeQuestion();
   }
 
@@ -1482,6 +1601,15 @@
     s.sessionStreak = 0;
     appState.stats.currentStreak = 0;
     saveState();
+    if (window.TrishaktiLive) {
+      window.TrishaktiLive.syncChapterStats({
+        totalSolved: appState.stats.totalSolved,
+        totalCorrect: appState.stats.totalCorrect,
+        bestStreak: appState.stats.bestStreak,
+        savedSetsCount: appState.savedSets.length,
+        sectionStats: computeSectionStats()
+      });
+    }
     renderPracticeQuestion();
   }
 
@@ -1693,6 +1821,16 @@
     if (appState.savedSets.length > 40) appState.savedSets = appState.savedSets.slice(0, 40);
     appState.activeSession = null;
     saveState();
+    if (window.TrishaktiLive) {
+      window.TrishaktiLive.syncChapterStats({
+        totalSolved: appState.stats.totalSolved,
+        totalCorrect: appState.stats.totalCorrect,
+        bestStreak: appState.stats.bestStreak,
+        savedSetsCount: appState.savedSets.length,
+        sectionStats: computeSectionStats()
+      });
+      window.TrishaktiLive.recordCompletedSet(savedRecord);
+    }
 
     activeReviewSetId = savedRecord.id;
     refreshSummaryLanguage();
@@ -1804,6 +1942,26 @@
   // EVENTS
   // =========================================================================
   function bindEvents() {
+    listen(el('nsLivePill'), 'click', () => {
+      const m = el('nsLiveModal');
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if (window.TrishaktiLive) renderNsLiveUi(window.TrishaktiLive.getOnlineStudents());
+    });
+    listen(el('nsLiveModalCloseBtn'), 'click', () => {
+      const m = el('nsLiveModal');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    });
+    listen(el('nsLiveModal'), 'click', e => {
+      if (e.target === el('nsLiveModal')) {
+        el('nsLiveModal').classList.add('hidden');
+        el('nsLiveModal').classList.remove('flex');
+      }
+    });
+
     listen(el('nsBackChaptersBtn'), 'click', () => {
       if (typeof onExitCallback === 'function') onExitCallback();
     });
@@ -2089,6 +2247,16 @@
     }
 
     switchView(targetView, isRestore);
+    if (window.TrishaktiLive) {
+      unsubLive = window.TrishaktiLive.subscribeLive(online => renderNsLiveUi(online));
+      window.TrishaktiLive.syncChapterStats({
+        totalSolved: appState.stats.totalSolved,
+        totalCorrect: appState.stats.totalCorrect,
+        bestStreak: appState.stats.bestStreak,
+        savedSetsCount: appState.savedSets.length,
+        sectionStats: computeSectionStats()
+      });
+    }
     if (isRestore && targetView === 'practice' && hasSession) {
       showToast(tr('Progress restored from browser cache! ✅', 'ब्राउज़र कैश से प्रोग्रेस रीस्टोर हो गई! ✅'), 'info');
     }
@@ -2097,6 +2265,10 @@
   function unmount() {
     commitActiveTimer();
     stopTimerInterval();
+    if (typeof unsubLive === 'function') {
+      unsubLive();
+      unsubLive = null;
+    }
     if (mountEl && currentUser) {
       persistCurrentScroll();
       saveState();

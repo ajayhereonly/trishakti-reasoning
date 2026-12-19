@@ -174,6 +174,13 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- Live Students Counter Pill -->
+          <button id="dashLivePill" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-extrabold transition focus-ring" title="View Live Students">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+            <span id="dashLiveCount">0</span>
+            <span id="lblDashLivePill" class="hidden sm:inline">Live</span>
+          </button>
+
           <!-- Global Language Toggle in Dashboard Header -->
           <div id="dashLangGroup" class="hidden md:inline-grid grid-cols-3 bg-slate-100 p-0.5 rounded-lg border border-slate-200" role="group" aria-label="Website Language">
             <button type="button" data-dash-lang="en" class="dash-lang-btn px-2 py-1 rounded-md text-[11px] font-bold transition">EN</button>
@@ -253,6 +260,27 @@
         <div id="chaptersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
       </section>
 
+      <!-- LIVE STUDENTS SECTION -->
+      <section id="liveStudentsSection" class="space-y-3 scroll-mt-20">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5">
+            <span class="relative flex h-3 w-3 shrink-0" aria-hidden="true">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <div>
+              <h2 id="lblLiveSectionTitle" class="text-lg sm:text-xl font-extrabold text-slate-900"></h2>
+              <p id="lblLiveSectionSub" class="text-xs text-slate-500"></p>
+            </div>
+          </div>
+          <span id="liveSectionBadge" class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold tabular-nums">
+            0 Live
+          </span>
+        </div>
+
+        <div id="liveStudentsList" class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-subtle space-y-2.5"></div>
+      </section>
+
     </main>
 
     <footer id="dashFooter" class="text-center py-5 px-4 text-xs text-slate-400 border-t border-slate-200 bg-white mt-auto"></footer>
@@ -265,11 +293,15 @@
     <div id="chapterMount"></div>
   </div>
 
+  <!-- Supabase JS SDK v2 (for Live Students & Teacher Dashboard) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <!-- App Modules -->
   <script src="js/i18n.js"></script>
   <script src="js/chapters-data.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/live.js"></script>
   <script src="js/intro.js"></script>
 
   <!-- Chapter Modules (Add future chapter scripts here!) -->

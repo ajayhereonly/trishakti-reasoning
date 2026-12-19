@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Dashboard | Trishakti Reasoning</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+
+  <header class="sticky top-0 z-30 bg-white/95 modal-backdrop border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-xl bg-slate-900 border border-amber-400/40 p-1 flex items-center justify-center shrink-0">
+          <img src="assets/trishakti-logo.png" alt="Trishakti Defence Logo" class="w-full h-full object-contain" />
+        </div>
+        <div class="leading-tight truncate">
+          <div class="font-black text-slate-900 text-sm sm:text-base tracking-wide truncate">TRISHAKTI <span class="text-blue-700">TEACHER PANEL</span></div>
+          <div class="text-[11px] text-slate-500">Live Students • Time Spent • Section Analytics</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="exportCsvBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-subtle">
+          ⬇ Export CSV
+        </button>
+        <button id="refreshBtn" type="button" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-subtle">
+          ↻ Refresh
+        </button>
+        <a href="index.html" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          ← Portal
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- SQL Setup Notice (shown only if tables not yet created) -->
+    <div id="setupNotice" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-1.5">
+      <div class="font-extrabold text-amber-900">⚠️ Supabase SQL Setup Pending</div>
+      <p class="text-xs leading-relaxed">
+        Please run <code class="px-1.5 py-0.5 rounded bg-amber-100 font-bold">supabase/schema.sql</code> inside your Supabase Dashboard → <strong>SQL Editor</strong> → <strong>New query</strong> → Paste → <strong>Run</strong>.
+      </p>
+      <div id="setupErrorDetail" class="text-[11px] font-mono text-amber-800"></div>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-subtle">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold uppercase text-emerald-700">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Live Now</span>
+        </div>
+        <div id="kpiLiveNow" class="text-3xl font-black text-emerald-700 mt-1 tabular-nums">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Active in last 95 sec</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-subtle">
+        <div class="text-[11px] font-bold uppercase text-slate-500">Total Students</div>
+        <div id="kpiTotalStudents" class="text-3xl font-black text-slate-900 mt-1 tabular-nums">0</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Logged in so far</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-subtle">
+        <div class="text-[11px] font-bold uppercase text-blue-700">Total Study Time</div>
+        <div id="kpiTotalTime" class="text-3xl font-black text-blue-800 mt-1 tabular-nums">0s</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Combined active time</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-subtle">
+        <div class="text-[11px] font-bold uppercase text-amber-700">Questions Solved</div>
+        <div id="kpiTotalSolved" class="text-3xl font-black text-amber-800 mt-1 tabular-nums">0</div>
+        <div id="kpiAvgAcc" class="text-[11px] text-slate-500 mt-0.5">Avg Accuracy: 0%</div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-subtle flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+        <input id="searchInput" type="search" placeholder="Search student name..." class="flex-1 min-w-[180px] max-w-xs px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <div class="inline-grid grid-cols-3 bg-slate-100 p-0.5 rounded-xl text-xs font-bold" id="statusFilterGroup">
+          <button type="button" data-status="all" class="st-btn px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-subtle">All</button>
+          <button type="button" data-status="live" class="st-btn px-3 py-1.5 rounded-lg text-slate-600">🟢 Live</button>
+          <button type="button" data-status="offline" class="st-btn px-3 py-1.5 rounded-lg text-slate-600">Offline</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <label for="sortSelect" class="font-bold text-slate-600">Sort:</label>
+        <select id="sortSelect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="recent">Last Active</option>
+          <option value="time">Most Time Spent</option>
+          <option value="solved">Most Solved</option>
+          <option value="accuracy">Highest Accuracy</option>
+        </select>
+        <span id="lastUpdatedLabel" class="text-[11px] text-slate-400 hidden sm:inline"></span>
+      </div>
+    </section>
+
+    <!-- Students Activity Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-subtle overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Students Activity & Section-wise Time</h2>
+        <span class="text-[11px] text-slate-500 font-semibold">Click a student to view section breakdown</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <th class="py-3 px-4 font-bold">Student</th>
+              <th class="py-3 px-3 font-bold">Status / Current Activity</th>
+              <th class="py-3 px-3 font-bold text-right">Total Time</th>
+              <th class="py-3 px-3 font-bold text-right">Session</th>
+              <th class="py-3 px-3 font-bold text-right">Solved / Acc</th>
+              <th class="py-3 px-3 font-bold text-right">Last Active</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTableBody" class="divide-y divide-slate-100">
+            <tr>
+              <td colspan="6" class="py-10 text-center text-slate-400 text-xs">Loading students...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Recent Completed Practice Sets -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-subtle overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">Recent Completed Practice Sets</h2>
+        <span id="setsCountPill" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">0 Sets</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <th class="py-2.5 px-4 font-bold">Date / Time</th>
+              <th class="py-2.5 px-3 font-bold">Student</th>
+              <th class="py-2.5 px-3 font-bold">Section</th>
+              <th class="py-2.5 px-3 font-bold text-right">Score</th>
+              <th class="py-2.5 px-3 font-bold text-right">Accuracy</th>
+              <th class="py-2.5 px-3 font-bold text-right">Streak</th>
+              <th class="py-2.5 px-4 font-bold text-right">Time</th>
+            </tr>
+          </thead>
+          <tbody id="setsTableBody" class="divide-y divide-slate-100">
+            <tr>
+              <td colspan="7" class="py-8 text-center text-slate-400 text-xs">No completed sets logged yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const SUPABASE_URL = 'https://zhbcgwzlruhxzjkzdphc.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_FTjdqRrc9ccLJK7QXHDqlw_VS34rD5K';
+      const ONLINE_WINDOW_MS = 95000;
+
+      const SECTION_LABELS = {
+        basic: '1. Basic',
+        multiply: '2. Multiply',
+        step: '3. Step Form',
+        mix: '4. Mix',
+        illogical: '5. Illogical',
+        high: '6. High Level',
+        wrong: '7. Wrong Num'
+      };
+
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      let allStudents = [];
+      let allSets = [];
+      let filterStatus = 'all';
+      let searchQuery = '';
+      let sortBy = 'recent';
+      let expandedIds = new Set();
+
+      const $ = id => document.getElementById(id);
+      const esc = v => String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+      function fmtDur(sec) {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        if (s < 60) return s + 's';
+        const m = Math.floor(s / 60), r = s % 60;
+        if (m < 60) return r > 0 ? `${m}m ${r}s` : `${m}m`;
+        return `${Math.floor(m / 60)}h ${m % 60}m`;
+      }
+
+      function isOnline(row) {
+        if (!row || row.is_online === false) return false;
+        const ts = Date.parse(row.last_seen_at || '');
+        return ts && (Date.now() - ts) <= ONLINE_WINDOW_MS;
+      }
+
+      function fmtAgo(iso) {
+        const ts = Date.parse(iso || '');
+        if (!ts) return '—';
+        const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diff < 15) return 'Just now';
+        if (diff < 60) return diff + 's ago';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        return new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' ' +
+               new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function renderKpis() {
+        const liveCount = allStudents.filter(isOnline).length;
+        const totalTime = allStudents.reduce((a, r) => a + (Number(r.total_time_sec) || 0), 0);
+        const totalSolved = allStudents.reduce((a, r) => a + (Number(r.total_solved) || 0), 0);
+        const totalCorrect = allStudents.reduce((a, r) => a + (Number(r.total_correct) || 0), 0);
+        const avgAcc = totalSolved > 0 ? Math.round((totalCorrect / totalSolved) * 100) : 0;
+
+        $('kpiLiveNow').textContent = String(liveCount);
+        $('kpiTotalStudents').textContent = String(allStudents.length);
+        $('kpiTotalTime').textContent = fmtDur(totalTime);
+        $('kpiTotalSolved').textContent = String(totalSolved);
+        $('kpiAvgAcc').textContent = `Avg Accuracy: ${avgAcc}%`;
+      }
+
+      function getFilteredStudents() {
+        let list = allStudents.filter(r => {
+          const online = isOnline(r);
+          if (filterStatus === 'live' && !online) return false;
+          if (filterStatus === 'offline' && online) return false;
+          if (searchQuery && !String(r.student_name || '').toLowerCase().includes(searchQuery)) return false;
+          return true;
+        });
+
+        list.sort((a, b) => {
+          if (sortBy === 'time') return (Number(b.total_time_sec) || 0) - (Number(a.total_time_sec) || 0);
+          if (sortBy === 'solved') return (Number(b.total_solved) || 0) - (Number(a.total_solved) || 0);
+          if (sortBy === 'accuracy') {
+            const aa = a.total_solved > 0 ? a.total_correct / a.total_solved : 0;
+            const ab = b.total_solved > 0 ? b.total_correct / b.total_solved : 0;
+            return ab - aa;
+          }
+          return (Date.parse(b.last_seen_at || '') || 0) - (Date.parse(a.last_seen_at || '') || 0);
+        });
+        return list;
+      }
+
+      function renderStudents() {
+        const tbody = $('studentsTableBody');
+        const list = getFilteredStudents();
+        if (list.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-xs">No matching students found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map(r => {
+          const online = isOnline(r);
+          const solved = Number(r.total_solved) || 0;
+          const correct = Number(r.total_correct) || 0;
+          const acc = solved > 0 ? Math.round((correct / solved) * 100) : 0;
+          const expanded = expandedIds.has(r.student_id);
+          const secTimes = r.section_times && typeof r.section_times === 'object' ? r.section_times : {};
+          const secStats = r.section_stats && typeof r.section_stats === 'object' ? r.section_stats : {};
+
+          const detailRow = expanded ? `
+            <tr class="bg-slate-50/90">
+              <td colspan="6" class="px-4 py-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">
+                  Section-wise Breakdown for ${esc(r.student_name)} (Lang: ${esc(r.language || 'bilingual')})
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                  ${Object.entries(SECTION_LABELS).map(([key, label]) => {
+                    const t = Number(secTimes[key]) || 0;
+                    const st = secStats[key] || { solved: 0, correct: 0 };
+                    const sAcc = st.solved > 0 ? Math.round((st.correct / st.solved) * 100) : 0;
+                    return `
+                      <div class="rounded-xl border ${t > 0 || st.solved > 0 ? 'bg-white border-blue-200' : 'bg-slate-100/70 border-slate-200 opacity-70'} p-2.5 text-xs">
+                        <div class="font-bold text-slate-700 truncate">${esc(label)}</div>
+                        <div class="font-black text-blue-700 mt-1 tabular-nums">⏱ ${fmtDur(t)}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                          ${st.solved > 0 ? `${st.correct}/${st.solved} (${sAcc}%)` : 'No attempts'}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </td>
+            </tr>
+          ` : '';
+
+          return `
+            <tr data-toggle-student="${esc(r.student_id)}" class="cursor-pointer hover:bg-blue-50/40 transition">
+              <td class="py-3 px-4">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-full ${online ? 'bg-emerald-600' : 'bg-slate-400'} text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                    ${esc(String(r.student_name || 'S').trim().charAt(0).toUpperCase())}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-slate-900 truncate">${esc(r.student_name)}</div>
+                    <div class="text-[10px] text-slate-400">🔥 Best Streak: ${Number(r.best_streak) || 0} • Sets: ${Number(r.saved_sets_count) || 0}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${online ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                  <span class="w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                  ${online ? 'LIVE' : 'Offline'}
+                </span>
+                <div class="text-xs text-slate-600 mt-0.5 truncate max-w-[240px]">${esc(r.current_activity || '—')}</div>
+              </td>
+              <td class="py-3 px-3 text-right font-extrabold text-blue-800 tabular-nums">⏱ ${fmtDur(r.total_time_sec)}</td>
+              <td class="py-3 px-3 text-right font-semibold text-slate-700 tabular-nums">${fmtDur(r.session_time_sec)}</td>
+              <td class="py-3 px-3 text-right tabular-nums">
+                <span class="font-extrabold text-slate-900">${correct}/${solved}</span>
+                <span class="text-xs font-bold ${acc >= 75 ? 'text-emerald-700' : acc >= 45 ? 'text-amber-700' : 'text-slate-500'} ml-1">(${acc}%)</span>
+              </td>
+              <td class="py-3 px-3 text-right text-xs text-slate-500 whitespace-nowrap">${esc(fmtAgo(r.last_seen_at))}</td>
+            </tr>
+            ${detailRow}
+          `;
+        }).join('');
+      }
+
+      function renderSets() {
+        const tbody = $('setsTableBody');
+        $('setsCountPill').textContent = `${allSets.length} Sets`;
+        if (allSets.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">No completed sets logged yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = allSets.map(s => {
+          const dt = new Date(s.completed_at);
+          const dateStr = dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' ' +
+                          dt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${esc(dateStr)}</td>
+              <td class="py-2.5 px-3 font-bold text-slate-900">${esc(s.student_name)}</td>
+              <td class="py-2.5 px-3 text-slate-700">${esc(s.section_title)}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">${s.correct_count}/${s.total_questions}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-emerald-700 tabular-nums">${s.accuracy}%</td>
+              <td class="py-2.5 px-3 text-right font-bold text-amber-700 tabular-nums">${s.best_streak} 🔥</td>
+              <td class="py-2.5 px-4 text-right font-bold text-blue-800 tabular-nums">⏱ ${fmtDur(s.total_time_sec)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function loadAll() {
+        try {
+          const [stuRes, setRes] = await Promise.all([
+            sb.from('student_activity').select('*').order('last_seen_at', { ascending: false }).limit(200),
+            sb.from('practice_sets').select('*').order('completed_at', { ascending: false }).limit(50)
+          ]);
+
+          if (stuRes.error) {
+            $('setupNotice').classList.remove('hidden');
+            $('setupErrorDetail').textContent = stuRes.error.message;
+            return;
+          }
+          $('setupNotice').classList.add('hidden');
+          allStudents = Array.isArray(stuRes.data) ? stuRes.data : [];
+          allSets = Array.isArray(setRes.data) ? setRes.data : [];
+          renderKpis();
+          renderStudents();
+          renderSets();
+          $('lastUpdatedLabel').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        } catch (e) {
+          $('setupNotice').classList.remove('hidden');
+          $('setupErrorDetail').textContent = e.message || String(e);
+        }
+      }
+
+      function exportCsv() {
+        const headers = [
+          'Student Name', 'Status', 'Language', 'Current Activity',
+          'Total Time (sec)', 'Session Time (sec)', 'Solved', 'Correct', 'Accuracy %', 'Best Streak',
+          'Basic (sec)', 'Multiply (sec)', 'Step (sec)', 'Mix (sec)', 'Illogical (sec)', 'High (sec)', 'Wrong (sec)',
+          'Last Active'
+        ];
+        const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const rows = allStudents.map(r => {
+          const solved = Number(r.total_solved) || 0;
+          const correct = Number(r.total_correct) || 0;
+          const acc = solved > 0 ? Math.round((correct / solved) * 100) : 0;
+          const st = r.section_times || {};
+          return [
+            r.student_name,
+            isOnline(r) ? 'LIVE' : 'Offline',
+            r.language || 'bilingual',
+            r.current_activity || '',
+            r.total_time_sec || 0,
+            r.session_time_sec || 0,
+            solved,
+            correct,
+            acc,
+            r.best_streak || 0,
+            st.basic || 0, st.multiply || 0, st.step || 0, st.mix || 0, st.illogical || 0, st.high || 0, st.wrong || 0,
+            r.last_seen_at || ''
+          ].map(q).join(',');
+        });
+        const csv = [headers.map(q).join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `trishakti-reasoning-report-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      // Events
+      $('refreshBtn').addEventListener('click', loadAll);
+      $('exportCsvBtn').addEventListener('click', exportCsv);
+      $('searchInput').addEventListener('input', e => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        renderStudents();
+      });
+      $('sortSelect').addEventListener('change', e => {
+        sortBy = e.target.value;
+        renderStudents();
+      });
+      $('statusFilterGroup').addEventListener('click', e => {
+        const btn = e.target.closest('.st-btn');
+        if (!btn) return;
+        filterStatus = btn.dataset.status;
+        document.querySelectorAll('.st-btn').forEach(b => {
+          const active = b.dataset.status === filterStatus;
+          b.className = `st-btn px-3 py-1.5 rounded-lg ${active ? 'bg-white text-blue-700 shadow-subtle' : 'text-slate-600'}`;
+        });
+        renderStudents();
+      });
+      $('studentsTableBody').addEventListener('click', e => {
+        const row = e.target.closest('[data-toggle-student]');
+        if (!row) return;
+        const id = row.dataset.toggleStudent;
+        if (expandedIds.has(id)) expandedIds.delete(id);
+        else expandedIds.add(id);
+        renderStudents();
+      });
+
+      // Initial load + Realtime + 15s polling fallback
+      loadAll();
+      window.setInterval(loadAll, 15000);
+      try {
+        sb.channel('teacher-live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'student_activity' }, loadAll)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'practice_sets' }, loadAll)
+          .subscribe();
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

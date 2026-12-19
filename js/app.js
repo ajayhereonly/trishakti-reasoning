@@ -127,10 +127,18 @@
 
     // Dashboard Header & Toggle
     $('dashBrandSub').textContent = tr('Student Practice Portal', 'त्रिशक्ति रीजनिंग • स्टूडेंट पोर्टल', ' • ');
+    $('lblDashLivePill').textContent = tr('Live', 'लाइव', '');
     $('lblDashReplay').textContent = tr('Intro', 'इंट्रो', '');
     $('dashLogoutBtn').textContent = tr('Logout', 'बाहर जाएँ', '');
     $('lblDashMobileLang').textContent = tr('🌐 Language', '🌐 भाषा');
     $('dashUserMode').textContent = tr('Student', 'विद्यार्थी', '');
+
+    // Live Students Section labels
+    $('lblLiveSectionTitle').textContent = tr('Live Students', 'लाइव स्टूडेंट्स');
+    $('lblLiveSectionSub').textContent = tr(
+      'See who is practicing right now and how long they have been active.',
+      'देखें अभी कौन-कौन प्रैक्टिस कर रहा है और कितनी देर से ऑनलाइन है।'
+    );
 
     document.querySelectorAll('.dash-lang-btn').forEach(btn => {
       const active = btn.dataset.dashLang === lang;
@@ -184,6 +192,10 @@
     syncGlobalLanguageUI();
     $('dashboardView').classList.remove('hidden');
     renderDashboard();
+    if (window.TrishaktiLive) {
+      window.TrishaktiLive.setActivity('chapters', 'Browsing Chapters', null);
+      renderLiveStudents(window.TrishaktiLive.getOnlineStudents());
+    }
     window.TrishaktiStorage.saveLastRoute(currentUid(), 'chapters');
     if (updateHash && window.location.hash !== '#chapters') {
       try {
@@ -277,11 +289,87 @@
 
     try {
       const user = window.TrishaktiAuth.loginWithName(nameVal, curLang());
+      if (window.TrishaktiLive) window.TrishaktiLive.onLogin(user);
       showGlobalToast(tr(`Welcome, ${user.displayName}! 🎉`, `स्वागत है, ${user.displayName}! 🎉`), 'success');
       showDashboardScreen(true, false);
     } catch (err) {
       setAuthAlert(err.message);
     }
+  }
+
+  function renderLiveStudents(onlineList) {
+    const countEl = $('dashLiveCount');
+    const badgeEl = $('liveSectionBadge');
+    const listEl = $('liveStudentsList');
+    if (!countEl || !badgeEl || !listEl) return;
+
+    const rows = Array.isArray(onlineList) ? onlineList : [];
+    const me = window.TrishaktiAuth.getUser();
+    const myUid = me ? me.uid : null;
+
+    // Ensure current logged-in student always shows in Live count even before first cloud roundtrip
+    let displayRows = [...rows];
+    if (me && !displayRows.some(r => r.student_id === myUid)) {
+      displayRows.unshift({
+        student_id: myUid,
+        student_name: me.displayName,
+        current_activity: activeChapterId ? 'Chapter 01: Series' : 'Browsing Chapters',
+        session_time_sec: window.TrishaktiLive ? window.TrishaktiLive.getMySessionSec() : 0,
+        total_solved: 0,
+        best_streak: 0,
+        is_online: true
+      });
+    }
+
+    countEl.textContent = String(displayRows.length);
+    badgeEl.textContent = tr(`${displayRows.length} Live Now`, `${displayRows.length} अभी लाइव`);
+
+    if (displayRows.length === 0) {
+      listEl.innerHTML = `
+        <div class="text-center py-6 text-xs sm:text-sm text-slate-500">
+          ${esc(tr('No students are live right now.', 'अभी कोई विद्यार्थी लाइव नहीं है।'))}
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = displayRows.map(row => {
+      const isMe = Boolean(myUid && row.student_id === myUid);
+      const name = row.student_name || 'Student';
+      const initial = String(name).trim().charAt(0).toUpperCase() || 'S';
+      const sec = window.TrishaktiLive ? window.TrishaktiLive.getEstimatedSessionSec(row) : (Number(row.session_time_sec) || 0);
+      const durText = window.TrishaktiLive ? window.TrishaktiLive.formatDuration(sec) : `${sec}s`;
+      const solved = Number(row.total_solved) || 0;
+      const streak = Number(row.best_streak) || 0;
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl border ${isMe ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50/80 border-slate-200'}">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative shrink-0">
+              <div class="w-10 h-10 rounded-full ${isMe ? 'bg-emerald-600' : 'bg-blue-600'} text-white font-extrabold text-sm flex items-center justify-center">
+                ${esc(initial)}
+              </div>
+              <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" aria-hidden="true"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-slate-900 text-sm truncate">${esc(name)}</span>
+                ${isMe ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">${esc(tr('You', 'आप'))}</span>` : ''}
+                <span class="text-[10px] font-bold text-emerald-700">● ${esc(tr('Live', 'लाइव'))}</span>
+              </div>
+              <div class="text-xs text-slate-600 truncate">${esc(row.current_activity || tr('Browsing Chapters', 'अध्याय देख रहे हैं'))}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0 text-xs">
+            ${solved > 0 ? `<span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 tabular-nums">✓ ${solved}${streak > 0 ? ` • 🔥${streak}` : ''}</span>` : ''}
+            <span class="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 font-extrabold text-blue-800 tabular-nums">
+              ⏱ ${esc(durText)}
+            </span>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   function handleAuthenticatedEntry(isRestore = false) {
@@ -501,9 +589,17 @@
       window.TrishaktiIntro.play(() => {});
     });
 
-    $('dashLogoutBtn').addEventListener('click', () => {
+    $('dashLivePill').addEventListener('click', () => {
+      const sec = $('liveStudentsSection');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    $('dashLogoutBtn').addEventListener('click', async () => {
       const prevUid = currentUid();
       unmountActiveChapter();
+      if (window.TrishaktiLive) {
+        await window.TrishaktiLive.onLogout();
+      }
       window.TrishaktiStorage.clearLastRoute(prevUid);
       window.TrishaktiAuth.logout();
       try {
@@ -571,10 +667,20 @@
     let introDone = false;
     let pendingUser = null;
 
+    if (window.TrishaktiLive) {
+      window.TrishaktiLive.init();
+      window.TrishaktiLive.subscribeLive(online => {
+        if (!$('dashboardView').classList.contains('hidden')) {
+          renderLiveStudents(online);
+        }
+      });
+    }
+
     function resolveInitialRoute(isRestore) {
       if (!introDone || initialRouteResolved) return;
       initialRouteResolved = true;
       if (pendingUser) {
+        if (window.TrishaktiLive) window.TrishaktiLive.onLogin(pendingUser);
         handleAuthenticatedEntry(isRestore);
       } else {
         showAuthScreen();
