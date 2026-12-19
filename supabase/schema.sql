@@ -48,7 +48,11 @@ create table if not exists public.practice_sets (
 create index if not exists idx_practice_sets_completed_at
   on public.practice_sets (completed_at desc);
 
--- 3. Enable Row Level Security (RLS)
+-- 3. Grant table privileges & enable Row Level Security (RLS)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update on public.student_activity to anon, authenticated;
+grant select, insert, update on public.practice_sets to anon, authenticated;
+
 alter table public.student_activity enable row level security;
 alter table public.practice_sets enable row level security;
 
