@@ -30,6 +30,11 @@
   let pendingConfirmCallback = null;
   let cleanupFns = [];
 
+  // Live timer state (tracks active question time + total set time)
+  let timerIntervalId = null;
+  let activeTickStartMs = null;
+  let activeTickQId = null;
+
   function dataRef() {
     return window.SeriesChapterData || { QUESTIONS: [], SECTIONS: [] };
   }
@@ -358,9 +363,11 @@
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <span id="practiceScoreChip" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">✓ 0</span>
                   <span id="practiceWrongChip" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold border border-rose-200">✗ 0</span>
+                  <span id="practiceQTimerChip" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-extrabold border border-slate-200 tabular-nums" title="Time on current question">⏱ 00:00</span>
+                  <span id="practiceTotalTimerChip" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-bold border border-blue-200 tabular-nums" title="Total set time">🕒 00:00</span>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <div id="practiceLangMount"></div>
@@ -443,7 +450,7 @@
 
           </section>
 
-          <!-- ==================== VIEW 3: SET SUMMARY ==================== -->
+          <!-- ==================== VIEW 3: SET SUMMARY & SCOREBOARD ==================== -->
           <section id="summaryView" class="hidden space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 text-center shadow-subtle space-y-4 animate-pop">
               <div id="summaryEmoji" class="text-5xl">🏆</div>
@@ -453,26 +460,50 @@
                 <p id="summarySubtitle" class="text-xs sm:text-sm text-slate-500 mt-1"></p>
               </div>
 
-              <div class="grid grid-cols-3 gap-2.5 max-w-md mx-auto pt-2">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-w-2xl mx-auto pt-2">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <div id="lblSumScore" class="text-[11px] font-bold text-slate-500 uppercase"></div>
-                  <div id="summaryScore" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">0/0</div>
+                  <div id="summaryScore" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">0/0</div>
                 </div>
                 <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                   <div id="lblSumAcc" class="text-[11px] font-bold text-emerald-700 uppercase"></div>
-                  <div id="summaryAccuracy" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-0.5">0%</div>
+                  <div id="summaryAccuracy" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-0.5 tabular-nums">0%</div>
                 </div>
                 <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
                   <div id="lblSumStreak" class="text-[11px] font-bold text-amber-700 uppercase"></div>
-                  <div id="summaryBestStreak" class="text-lg sm:text-xl font-extrabold text-amber-700 mt-0.5">0 🔥</div>
+                  <div id="summaryBestStreak" class="text-lg sm:text-xl font-extrabold text-amber-700 mt-0.5 tabular-nums">0 🔥</div>
+                </div>
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                  <div id="lblSumTime" class="text-[11px] font-bold text-blue-700 uppercase"></div>
+                  <div id="summaryTotalTime" class="text-lg sm:text-xl font-extrabold text-blue-800 mt-0.5 tabular-nums">00:00</div>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-center gap-2.5 pt-3">
+              <div id="summarySpeedHighlights" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-2xl mx-auto text-left text-xs"></div>
+
+              <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 <button id="summaryRepracticeBtn" type="button" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-subtle"></button>
                 <button id="summaryReviewBtn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-sm font-bold"></button>
                 <button id="summaryHomeBtn" type="button" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold"></button>
               </div>
+            </div>
+
+            <!-- Section-wise Time Breakdown -->
+            <div id="summarySectionBreakdownCard" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-subtle space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="lblSumSectionBreakdown" class="text-sm sm:text-base font-extrabold text-slate-900"></h3>
+                <span id="lblSumSectionHint" class="text-[11px] font-semibold text-slate-500"></span>
+              </div>
+              <div id="summarySectionBreakdown" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Question-by-Question Time Scoreboard -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-subtle space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="lblSumBoardTitle" class="text-sm sm:text-base font-extrabold text-slate-900"></h3>
+                <span id="lblSumBoardHint" class="text-[11px] font-semibold text-slate-500"></span>
+              </div>
+              <div id="summaryScoreboardList" class="overflow-x-auto"></div>
             </div>
           </section>
 
@@ -617,6 +648,11 @@
     el('lblSumScore').textContent = tr('Score', 'स्कोर');
     el('lblSumAcc').textContent = tr('Accuracy', 'सटीकता');
     el('lblSumStreak').textContent = tr('Best Streak', 'बेस्ट स्ट्रीक');
+    el('lblSumTime').textContent = tr('Total Time', 'कुल समय');
+    el('lblSumSectionBreakdown').textContent = tr('⏱ Section-wise Time Breakdown', '⏱ सेक्शन-वार समय विवरण');
+    el('lblSumSectionHint').textContent = tr('Where you spent your time', 'किस सेक्शन में कितना समय लगा');
+    el('lblSumBoardTitle').textContent = tr('📊 Question-by-Question Scoreboard', '📊 प्रत्येक प्रश्न का स्कोरबोर्ड');
+    el('lblSumBoardHint').textContent = tr('Speed & result for every question', 'हर प्रश्न का परिणाम और समय');
     el('summaryRepracticeBtn').textContent = tr('🔀 Re-Practice (Shuffled)', '🔀 फिर प्रैक्टिस (शफल)');
     el('summaryReviewBtn').textContent = tr('📖 Review Solutions', '📖 हल देखें');
     el('summaryHomeBtn').textContent = tr('All Sections', 'सभी सेक्शन');
@@ -771,6 +807,144 @@
     }
   }
 
+  // =========================================================================
+  // LIVE QUESTION & TOTAL SET TIMER ENGINE (ACTIVE-TIME ONLY, REFRESH-SAFE)
+  // =========================================================================
+  function ensureQuestionTimesMap(session) {
+    if (!session) return {};
+    if (!session.questionTimes || typeof session.questionTimes !== 'object') {
+      session.questionTimes = {};
+    }
+    return session.questionTimes;
+  }
+
+  function formatTimeMMSS(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const secs = s % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  }
+
+  function formatTimeShort(totalSec) {
+    const s = Math.max(0, Math.round(Number(totalSec) || 0));
+    if (s < 60) return `${s}s`;
+    const mins = Math.floor(s / 60);
+    const rem = s % 60;
+    if (mins < 60) return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs}h ${mins % 60}m`;
+  }
+
+  function getTotalSessionSeconds(session, includeLiveDelta = true) {
+    if (!session || !session.questionTimes) return 0;
+    let total = 0;
+    Object.values(session.questionTimes).forEach(v => {
+      total += Number(v) || 0;
+    });
+    if (includeLiveDelta && activeTickStartMs !== null && activeTickQId) {
+      total += Math.max(0, (Date.now() - activeTickStartMs) / 1000);
+    }
+    return total;
+  }
+
+  function getQuestionLiveSeconds(session, qId) {
+    if (!session) return 0;
+    const map = ensureQuestionTimesMap(session);
+    let sec = Number(map[qId]) || 0;
+    if (activeTickStartMs !== null && activeTickQId === qId) {
+      sec += Math.max(0, (Date.now() - activeTickStartMs) / 1000);
+    }
+    return sec;
+  }
+
+  function commitActiveTimer() {
+    const s = appState.activeSession;
+    if (s && activeTickStartMs !== null && activeTickQId) {
+      const map = ensureQuestionTimesMap(s);
+      const delta = Math.max(0, (Date.now() - activeTickStartMs) / 1000);
+      // Cap a single uninterrupted tick at 15 min to guard against sleep spikes
+      const safeDelta = Math.min(delta, 900);
+      map[activeTickQId] = Number(((Number(map[activeTickQId]) || 0) + safeDelta).toFixed(2));
+    }
+    activeTickStartMs = null;
+    activeTickQId = null;
+  }
+
+  function stopTimerInterval() {
+    if (timerIntervalId !== null) {
+      window.clearInterval(timerIntervalId);
+      timerIntervalId = null;
+    }
+  }
+
+  function renderTimerChips() {
+    const qChip = el('practiceQTimerChip');
+    const tChip = el('practiceTotalTimerChip');
+    const s = appState.activeSession;
+    if (!qChip || !tChip || !s || currentView !== 'practice') return;
+
+    const qId = s.questionIds[s.currentIndex];
+    const qSec = Math.floor(getQuestionLiveSeconds(s, qId));
+    const totSec = Math.floor(getTotalSessionSeconds(s, true));
+    const isAnswered = Boolean(s.answers && s.answers[qId]);
+
+    qChip.textContent = `⏱ ${formatTimeMMSS(qSec)}`;
+    if (isAnswered) {
+      qChip.className = 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold border border-slate-200 tabular-nums';
+    } else if (qSec < 30) {
+      qChip.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-extrabold border border-emerald-200 tabular-nums';
+    } else if (qSec < 60) {
+      qChip.className = 'px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-extrabold border border-amber-300 tabular-nums';
+    } else {
+      qChip.className = 'px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 font-extrabold border border-rose-300 tabular-nums';
+    }
+
+    tChip.textContent = `🕒 ${tr('Total', 'कुल')}: ${formatTimeMMSS(totSec)}`;
+  }
+
+  function syncQuestionTimer() {
+    const s = appState.activeSession;
+    const isVisible = document.visibilityState !== 'hidden';
+    if (!s || currentView !== 'practice' || !isVisible) {
+      commitActiveTimer();
+      stopTimerInterval();
+      return;
+    }
+
+    const qId = s.questionIds[s.currentIndex];
+    const isAnswered = Boolean(s.answers && s.answers[qId]);
+
+    if (activeTickQId && activeTickQId !== qId) {
+      commitActiveTimer();
+    }
+
+    if (isAnswered) {
+      commitActiveTimer();
+      stopTimerInterval();
+      renderTimerChips();
+      return;
+    }
+
+    if (activeTickStartMs === null || activeTickQId !== qId) {
+      activeTickQId = qId;
+      activeTickStartMs = Date.now();
+    }
+
+    renderTimerChips();
+    if (timerIntervalId === null) {
+      timerIntervalId = window.setInterval(() => {
+        if (document.visibilityState === 'hidden' || currentView !== 'practice') {
+          commitActiveTimer();
+          stopTimerInterval();
+          return;
+        }
+        renderTimerChips();
+      }, 1000);
+    }
+  }
+
   function showToast(message, type = 'info') {
     const container = el('toastContainer');
     if (!container) return;
@@ -814,6 +988,10 @@
   // VIEW SWITCHING
   // =========================================================================
   function switchView(viewName, isRestore = false) {
+    commitActiveTimer();
+    if (viewName !== 'practice') {
+      stopTimerInterval();
+    }
     if (!isRestore) {
       persistCurrentScroll();
     }
@@ -1002,6 +1180,7 @@
 
   function renderSavedSetCardHtml(s) {
     const rating = getSetRating(s.accuracy, s.bestStreak);
+    const hasTime = typeof s.totalTimeSec === 'number' && s.totalTimeSec > 0;
     return `
       <div class="bg-slate-50/80 border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="min-w-0">
@@ -1010,10 +1189,13 @@
             <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${rating.cls}">${esc(getPraiseText(rating))}</span>
           </div>
           <div class="text-[11px] text-slate-500 mt-0.5">
-            ${esc(tr('Score', 'स्कोर'))}: <strong class="text-slate-800">${s.correct}/${s.total}</strong> (${s.accuracy}%) • ${esc(tr('Best Streak', 'बेस्ट स्ट्रीक'))}: <strong class="text-amber-700">${s.bestStreak} 🔥</strong> • ${esc(formatDateShort(s.completedAt))}
+            ${esc(tr('Score', 'स्कोर'))}: <strong class="text-slate-800">${s.correct}/${s.total}</strong> (${s.accuracy}%) • ${esc(tr('Best Streak', 'बेस्ट स्ट्रीक'))}: <strong class="text-amber-700">${s.bestStreak} 🔥</strong>${hasTime ? ` • ⏱ <strong class="text-blue-700">${formatTimeShort(s.totalTimeSec)}</strong>` : ''} • ${esc(formatDateShort(s.completedAt))}
           </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button type="button" data-scoreboard-set="${esc(s.id)}" class="px-3 py-1.5 rounded-lg bg-white border border-blue-200 hover:bg-blue-50 text-xs font-bold text-blue-700">
+            ${esc(tr('⏱ Scoreboard', '⏱ स्कोरबोर्ड'))}
+          </button>
           <button type="button" data-review-set="${esc(s.id)}" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-bold text-slate-700">
             ${esc(tr('Solutions', 'हल देखें'))}
           </button>
@@ -1059,6 +1241,7 @@
       currentIndex: 0,
       answers: {},
       draftInputs: {},
+      questionTimes: {},
       sessionStreak: 0,
       sessionBestStreak: 0,
       startedAt: Date.now()
@@ -1178,25 +1361,29 @@
     const showSolBtn = el('showSolBtn');
 
     if (ansRecord) {
+      const qTimeSec = Number((s.questionTimes && s.questionTimes[qId]) || 0);
+      const timeTag = qTimeSec > 0
+        ? ` • ⏱ ${tr(`${formatTimeShort(qTimeSec)}`, `${formatTimeShort(qTimeSec)}`)}`
+        : '';
       feedbackBox.classList.remove('hidden');
       if (ansRecord.userAnswer === null) {
         feedbackBox.className = 'rounded-xl p-3.5 border text-sm font-semibold bg-slate-50 border-slate-200 text-slate-700';
         feedbackBox.textContent = tr(
-          '👀 Solution Revealed — review the full explanation below.',
-          '👀 हल दिखाया गया — नीचे पूरा हल ध्यान से समझें।'
+          `👀 Solution Revealed${timeTag} — review the full explanation below.`,
+          `👀 हल दिखाया गया${timeTag} — नीचे पूरा हल ध्यान से समझें।`
         );
       } else if (ansRecord.isCorrect) {
         const stPraise = getPraiseText(getStreakPraise(s.sessionStreak));
         feedbackBox.className = 'rounded-xl p-3.5 border text-sm font-bold bg-emerald-50 border-emerald-300 text-emerald-900';
         feedbackBox.textContent = tr(
-          `✅ Correct Answer! ${stPraise} — Streak: ${s.sessionStreak} 🔥`,
-          `✅ सही उत्तर! ${stPraise} — स्ट्रीक: ${s.sessionStreak} 🔥`
+          `✅ Correct Answer! ${stPraise} — Streak: ${s.sessionStreak} 🔥${timeTag}`,
+          `✅ सही उत्तर! ${stPraise} — स्ट्रीक: ${s.sessionStreak} 🔥${timeTag}`
         );
       } else {
         feedbackBox.className = 'rounded-xl p-3.5 border text-sm font-bold bg-rose-50 border-rose-300 text-rose-900';
         feedbackBox.textContent = tr(
-          `❌ Wrong Answer (You picked: ${ansRecord.userAnswer}). Correct: ${q.answer}${q.isWrongNumber ? ` (Should be ${q.correctReplacement})` : ''}`,
-          `❌ गलत उत्तर (आपने चुना: ${ansRecord.userAnswer})। सही उत्तर: ${q.answer}${q.isWrongNumber ? ` (सही संख्या ${q.correctReplacement} होनी चाहिए)` : ''}`
+          `❌ Wrong Answer (You picked: ${ansRecord.userAnswer}). Correct: ${q.answer}${q.isWrongNumber ? ` (Should be ${q.correctReplacement})` : ''}${timeTag}`,
+          `❌ गलत उत्तर (आपने चुना: ${ansRecord.userAnswer})। सही उत्तर: ${q.answer}${q.isWrongNumber ? ` (सही संख्या ${q.correctReplacement} होनी चाहिए)` : ''}${timeTag}`
         );
       }
 
@@ -1240,6 +1427,7 @@
     }).join('');
 
     updateHeader();
+    syncQuestionTimer();
   }
 
   function submitAnswer(rawValue) {
@@ -1247,6 +1435,9 @@
     if (!s) return;
     const qId = s.questionIds[s.currentIndex];
     if (s.answers[qId]) return;
+
+    commitActiveTimer();
+    stopTimerInterval();
 
     const q = getQuestionById(qId);
     const isCorrect = checkUserAnswer(q, rawValue);
@@ -1285,6 +1476,8 @@
     if (!s) return;
     const qId = s.questionIds[s.currentIndex];
     if (s.answers[qId]) return;
+    commitActiveTimer();
+    stopTimerInterval();
     s.answers[qId] = { userAnswer: null, isCorrect: false, revealed: true };
     s.sessionStreak = 0;
     appState.stats.currentStreak = 0;
@@ -1292,23 +1485,183 @@
     renderPracticeQuestion();
   }
 
+  function buildScoreboardStats(saved) {
+    const qTimes = saved.questionTimes && typeof saved.questionTimes === 'object' ? saved.questionTimes : {};
+    const rows = saved.questionIds.map((qId, idx) => {
+      const q = getQuestionById(qId);
+      const rec = saved.answers ? saved.answers[qId] : null;
+      const catKey = q && q.categories && q.categories[0] ? q.categories[0] : 'basic';
+      const timeSec = Math.max(0, Number(qTimes[qId]) || 0);
+      let status = 'skipped';
+      if (rec) {
+        if (rec.userAnswer === null) status = 'revealed';
+        else if (rec.isCorrect) status = 'correct';
+        else status = 'wrong';
+      }
+      return { idx: idx + 1, qId, q, catKey, status, timeSec, rec };
+    });
+
+    const totalTimeSec = typeof saved.totalTimeSec === 'number'
+      ? saved.totalTimeSec
+      : rows.reduce((sum, r) => sum + r.timeSec, 0);
+
+    const timedAttempted = rows.filter(r => r.status === 'correct' || r.status === 'wrong');
+    const avgSec = timedAttempted.length > 0
+      ? timedAttempted.reduce((sum, r) => sum + r.timeSec, 0) / timedAttempted.length
+      : (rows.length > 0 ? totalTimeSec / rows.length : 0);
+
+    const sortedByTime = timedAttempted.filter(r => r.timeSec > 0).sort((a, b) => a.timeSec - b.timeSec);
+    const fastest = sortedByTime.length > 0 ? sortedByTime[0] : null;
+    const slowest = sortedByTime.length > 0 ? sortedByTime[sortedByTime.length - 1] : null;
+    const maxRowSec = rows.reduce((m, r) => Math.max(m, r.timeSec), 1);
+
+    // Group by section/category
+    const secOrder = dataRef().SECTIONS.filter(s => s.id !== 'all_mixed').map(s => s.id);
+    const secMap = {};
+    rows.forEach(r => {
+      if (!secMap[r.catKey]) {
+        secMap[r.catKey] = { catKey: r.catKey, count: 0, correct: 0, totalSec: 0 };
+      }
+      secMap[r.catKey].count += 1;
+      if (r.status === 'correct') secMap[r.catKey].correct += 1;
+      secMap[r.catKey].totalSec += r.timeSec;
+    });
+    const sections = Object.values(secMap).sort((a, b) => {
+      const ia = secOrder.indexOf(a.catKey);
+      const ib = secOrder.indexOf(b.catKey);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    const maxSecTime = sections.reduce((m, s) => Math.max(m, s.totalSec), 1);
+
+    return { rows, totalTimeSec, avgSec, fastest, slowest, maxRowSec, sections, maxSecTime };
+  }
+
   function refreshSummaryLanguage() {
     const saved = appState.savedSets.find(s => s.id === activeReviewSetId);
     if (!saved) return;
     const rating = getSetRating(saved.accuracy, saved.bestStreak);
+    const stats = buildScoreboardStats(saved);
+
     el('summaryEmoji').textContent = rating.emoji;
     const badge = el('summaryRatingBadge');
     badge.textContent = getPraiseText(rating);
     badge.className = `inline-block px-4 py-1 rounded-full text-sm font-extrabold mb-2 ${rating.cls}`;
-    el('summaryTitle').textContent = `${getSessionDisplayTitle(saved)} — ${tr('Saved!', 'सेव्ड!')}`;
+    el('summaryTitle').textContent = `${getSessionDisplayTitle(saved)} — ${tr('Scoreboard', 'स्कोरबोर्ड')}`;
     el('summaryScore').textContent = `${saved.correct}/${saved.total}`;
     el('summaryAccuracy').textContent = `${saved.accuracy}%`;
     el('summaryBestStreak').textContent = `${saved.bestStreak} 🔥`;
+    el('summaryTotalTime').textContent = formatTimeMMSS(stats.totalTimeSec);
+
+    // Speed Highlights strip
+    const highlights = el('summarySpeedHighlights');
+    if (highlights) {
+      const fastText = stats.fastest
+        ? `Q${stats.fastest.idx} • ${formatTimeShort(stats.fastest.timeSec)}`
+        : '—';
+      const slowText = stats.slowest
+        ? `Q${stats.slowest.idx} • ${formatTimeShort(stats.slowest.timeSec)}`
+        : '—';
+      const avgText = stats.totalTimeSec > 0 ? formatTimeShort(stats.avgSec) : '—';
+      highlights.innerHTML = `
+        <div class="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="font-bold text-emerald-800">${esc(tr('⚡ Fastest', '⚡ सबसे तेज़'))}</span>
+          <span class="font-extrabold text-emerald-900 tabular-nums">${esc(fastText)}</span>
+        </div>
+        <div class="rounded-xl bg-rose-50/80 border border-rose-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="font-bold text-rose-800">${esc(tr('🐢 Slowest', '🐢 सबसे ज़्यादा समय'))}</span>
+          <span class="font-extrabold text-rose-900 tabular-nums">${esc(slowText)}</span>
+        </div>
+        <div class="rounded-xl bg-indigo-50/80 border border-indigo-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="font-bold text-indigo-800">${esc(tr('📊 Avg / Q', '📊 औसत / प्रश्न'))}</span>
+          <span class="font-extrabold text-indigo-900 tabular-nums">${esc(avgText)}</span>
+        </div>
+      `;
+    }
+
+    // Section-wise Time Breakdown
+    const secWrap = el('summarySectionBreakdown');
+    if (secWrap) {
+      secWrap.innerHTML = stats.sections.map(sec => {
+        const pct = stats.totalTimeSec > 0 ? Math.round((sec.totalSec / stats.totalTimeSec) * 100) : 0;
+        const barWidth = stats.maxSecTime > 0 ? Math.max(sec.totalSec > 0 ? 4 : 0, Math.round((sec.totalSec / stats.maxSecTime) * 100)) : 0;
+        const avgSec = sec.count > 0 ? sec.totalSec / sec.count : 0;
+        const acc = sec.count > 0 ? Math.round((sec.correct / sec.count) * 100) : 0;
+        return `
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-extrabold text-slate-900">${esc(getCategoryLabel(sec.catKey))}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600">${sec.correct}/${sec.count} (${acc}%)</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 tabular-nums">
+                <span class="text-[11px] font-semibold text-slate-500">${esc(tr('Avg', 'औसत'))}: ${formatTimeShort(avgSec)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-extrabold text-[11px]">⏱ ${formatTimeShort(sec.totalSec)}${stats.totalTimeSec > 0 ? ` (${pct}%)` : ''}</span>
+              </div>
+            </div>
+            <div class="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width: ${barWidth}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Question-by-Question Scoreboard Table
+    const board = el('summaryScoreboardList');
+    if (board) {
+      board.innerHTML = `
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <th class="py-2 pr-2 font-bold">#</th>
+              <th class="py-2 pr-2 font-bold">${esc(tr('Question', 'प्रश्न'))}</th>
+              <th class="py-2 pr-2 font-bold hidden sm:table-cell">${esc(tr('Topic', 'टॉपिक'))}</th>
+              <th class="py-2 pr-2 font-bold">${esc(tr('Status', 'स्थिति'))}</th>
+              <th class="py-2 font-bold text-right">${esc(tr('Time Taken', 'लगा समय'))}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${stats.rows.map(r => {
+              const barPct = stats.maxRowSec > 0 ? Math.max(r.timeSec > 0 ? 6 : 0, Math.round((r.timeSec / stats.maxRowSec) * 100)) : 0;
+              const statusHtml = r.status === 'correct'
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ ${esc(tr('Correct', 'सही'))}</span>`
+                : r.status === 'wrong'
+                  ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">✗ ${esc(tr('Wrong', 'गलत'))}</span>`
+                  : r.status === 'revealed'
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">👀 ${esc(tr('Viewed', 'देखा'))}</span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">— ${esc(tr('Skipped', 'छोड़ा'))}</span>`;
+              const barColor = r.timeSec < 30 ? 'bg-emerald-500' : r.timeSec < 60 ? 'bg-amber-500' : 'bg-rose-500';
+              const qLabel = r.q ? r.q.series : r.qId;
+              return `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-2.5 pr-2 font-extrabold text-slate-400 align-middle">${r.idx}</td>
+                  <td class="py-2.5 pr-2 align-middle">
+                    <div class="font-bold text-slate-900 series-display max-w-[180px] sm:max-w-[260px] truncate">${esc(qLabel)}</div>
+                    <div class="text-[10px] text-slate-500 sm:hidden">${esc(getCategoryLabel(r.catKey))}</div>
+                  </td>
+                  <td class="py-2.5 pr-2 text-slate-600 font-semibold hidden sm:table-cell align-middle">${esc(getCategoryLabel(r.catKey))}</td>
+                  <td class="py-2.5 pr-2 align-middle">${statusHtml}</td>
+                  <td class="py-2.5 text-right align-middle min-w-[96px]">
+                    <div class="font-extrabold text-slate-900 tabular-nums">⏱ ${r.timeSec > 0 ? formatTimeShort(r.timeSec) : '0s'}</div>
+                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                      <div class="h-full rounded-full ${barColor}" style="width: ${barPct}%"></div>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
   }
 
   function finishAndSaveActiveSet() {
     const s = appState.activeSession;
     if (!s) return;
+
+    commitActiveTimer();
+    stopTimerInterval();
 
     const total = s.questionIds.length;
     const answeredEntries = Object.values(s.answers);
@@ -1316,6 +1669,8 @@
     const correct = answeredEntries.filter(a => a.isCorrect).length;
     const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
     const rating = getSetRating(accuracy, s.sessionBestStreak);
+    const questionTimes = { ...(s.questionTimes || {}) };
+    const totalTimeSec = Number(getTotalSessionSeconds(s, false).toFixed(2));
 
     const savedRecord = {
       id: 'SET_' + Date.now(),
@@ -1327,6 +1682,8 @@
       correct,
       accuracy,
       bestStreak: s.sessionBestStreak,
+      totalTimeSec,
+      questionTimes,
       rating: rating.en,
       questionIds: [...s.questionIds],
       answers: { ...s.answers }
@@ -1380,15 +1737,20 @@
       return;
     }
 
+    const hasTime = typeof saved.totalTimeSec === 'number' && saved.totalTimeSec > 0;
     el('reviewSetTitle').textContent = getSessionDisplayTitle(saved);
     el('reviewSetMeta').textContent =
-      `${tr('Score', 'स्कोर')}: ${saved.correct}/${saved.total} (${saved.accuracy}%) • ${tr('Best Streak', 'बेस्ट स्ट्रीक')}: ${saved.bestStreak} 🔥 • ${formatDateShort(saved.completedAt)}`;
+      `${tr('Score', 'स्कोर')}: ${saved.correct}/${saved.total} (${saved.accuracy}%) • ${tr('Best Streak', 'बेस्ट स्ट्रीक')}: ${saved.bestStreak} 🔥${hasTime ? ` • ⏱ ${formatTimeMMSS(saved.totalTimeSec)}` : ''} • ${formatDateShort(saved.completedAt)}`;
 
     const list = el('reviewQuestionsList');
     list.innerHTML = saved.questionIds.map((qId, idx) => {
       const q = getQuestionById(qId);
       if (!q) return '';
       const rec = saved.answers[qId];
+      const qSec = saved.questionTimes && typeof saved.questionTimes[qId] === 'number' ? saved.questionTimes[qId] : 0;
+      const timePill = qSec > 0
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">⏱ ${formatTimeShort(qSec)}</span>`
+        : '';
       let statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">${esc(tr('Skipped', 'छोड़ा'))}</span>`;
       if (rec && rec.userAnswer !== null) {
         statusPill = rec.isCorrect
@@ -1411,7 +1773,10 @@
               ${mkPill}
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${esc(getLevelLabel(q.level))}</span>
             </div>
-            ${statusPill}
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${timePill}
+              ${statusPill}
+            </div>
           </div>
           <div class="series-display text-lg font-extrabold text-slate-900 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-100">
             ${formatSeriesHtml(q.series)}
@@ -1543,6 +1908,7 @@
     listen(el('prevQBtn'), 'click', () => {
       const s = appState.activeSession;
       if (s && s.currentIndex > 0) {
+        commitActiveTimer();
         s.currentIndex -= 1;
         saveState();
         renderPracticeQuestion();
@@ -1552,6 +1918,7 @@
     listen(el('nextQBtn'), 'click', () => {
       const s = appState.activeSession;
       if (!s) return;
+      commitActiveTimer();
       if (s.currentIndex < s.questionIds.length - 1) {
         s.currentIndex += 1;
         saveState();
@@ -1564,6 +1931,7 @@
     listen(el('questionPalette'), 'click', e => {
       const btn = e.target.closest('[data-jump-q]');
       if (!btn || !appState.activeSession) return;
+      commitActiveTimer();
       appState.activeSession.currentIndex = Number(btn.dataset.jumpQ);
       saveState();
       renderPracticeQuestion();
@@ -1596,6 +1964,12 @@
       const langBtn = e.target.closest('[data-lang]');
       if (langBtn) {
         applyLanguage(langBtn.dataset.lang);
+        return;
+      }
+      const scoreboardBtn = e.target.closest('[data-scoreboard-set]');
+      if (scoreboardBtn) {
+        activeReviewSetId = scoreboardBtn.dataset.scoreboardSet;
+        switchView('summary');
         return;
       }
       const reviewBtn = e.target.closest('[data-review-set]');
@@ -1666,15 +2040,21 @@
       }
     });
 
-    // Guarantee progress & scroll position flush on refresh / tab hide / app switch
+    // Guarantee progress, active timer & scroll position flush on refresh / tab hide / app switch
     const flushNow = () => {
+      commitActiveTimer();
       persistCurrentScroll();
       saveState();
     };
     listen(window, 'beforeunload', flushNow);
     listen(window, 'pagehide', flushNow);
     listen(document, 'visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushNow();
+      if (document.visibilityState === 'hidden') {
+        stopTimerInterval();
+        flushNow();
+      } else if (currentView === 'practice') {
+        syncQuestionTimer();
+      }
     });
   }
 
@@ -1715,6 +2095,8 @@
   }
 
   function unmount() {
+    commitActiveTimer();
+    stopTimerInterval();
     if (mountEl && currentUser) {
       persistCurrentScroll();
       saveState();
