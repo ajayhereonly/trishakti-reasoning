@@ -1,8 +1,9 @@
 /* ==========================================================================
-   TRISHAKTI REASONING — Main App Orchestrator (Offline / No Firebase)
+   TRISHAKTI REASONING — Main App Orchestrator
    Flow:
-   1. Big Trishakti Reasoning Intro Animation (#introOverlay)
-   2. Student Login / Create Account / Quick Entry View (#authView)
+   1. Big Trishakti Reasoning Intro Animation (once per tab; skipped on refresh)
+   2. Simple Student Login: Name + Language (English / Hindi / Bilingual)
+      -> Immediately translates the ENTIRE website to the chosen language!
    3. Reasoning Hub Dashboard (#dashboardView) — REASONING heading & Chapters
    4. Active Chapter Host (#chapterView) — Chapter 1: Series (and future chapters)
    ========================================================================== */
@@ -10,12 +11,19 @@
 (function () {
   'use strict';
 
-  let authMode = 'signin'; // 'signin' | 'signup'
   let activeChapterId = null;
   let initialRouteResolved = false;
 
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function tr(en, hi, sep = ' / ') {
+    return window.TrishaktiLang ? window.TrishaktiLang.tr(en, hi, sep) : en;
+  }
+
+  function curLang() {
+    return window.TrishaktiLang ? window.TrishaktiLang.get() : 'bilingual';
   }
 
   function esc(val) {
@@ -25,6 +33,11 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function currentUid() {
+    const u = window.TrishaktiAuth.getUser();
+    return u ? u.uid : 'guest';
   }
 
   function showGlobalToast(message, type = 'info') {
@@ -48,6 +61,107 @@
   }
 
   // =========================================================================
+  // GLOBAL LANGUAGE SYNC (LOGIN + DASHBOARD + CHAPTERS)
+  // =========================================================================
+  function syncGlobalLanguageUI() {
+    const lang = curLang();
+
+    // Update page title
+    document.title = tr(
+      'Trishakti Reasoning | Practice Portal',
+      'त्रिशक्ति रीजनिंग | प्रैक्टिस पोर्टल',
+      ' | '
+    );
+
+    // Login Hero Panel
+    $('authReplayIntroBtn').textContent = tr('↻ Replay Intro', '↻ इंट्रो देखें', ' / ');
+    $('authHeroBadge').textContent = tr('Student Practice Portal', 'त्रिशक्ति रीजनिंग • स्टूडेंट पोर्टल', ' • ');
+    $('authHeroTitle').innerHTML = lang === 'en'
+      ? 'Smart practice for every chapter, <span class="text-amber-300">in one portal.</span>'
+      : lang === 'hi'
+        ? 'हर अध्याय की स्मार्ट प्रैक्टिस, <span class="text-amber-300">एक ही पोर्टल पर।</span>'
+        : 'Smart practice for every chapter, <span class="text-amber-300">एक ही पोर्टल पर।</span>';
+    $('authHeroDesc').textContent = tr(
+      'Classroom questions and extra practice sets — step-by-step solutions, live streaks, and auto-saved progress in your browser.',
+      'क्लासरूम प्रश्न और एक्स्ट्रा प्रैक्टिस सेट्स — आसान चरण-दर-चरण हल, लाइव स्ट्रीक और ब्राउज़र में ऑटो-सेव प्रोग्रेस।',
+      ' '
+    );
+    $('authHeroStat1').textContent = tr('Solved Qs in Ch 01', 'अध्याय 01 में हल प्रश्न', ' • ');
+    $('authHeroStat2').textContent = tr('Eng • Hindi • Bilingual', 'अंग्रेज़ी • हिंदी • द्विभाषी', ' • ');
+    $('authHeroStat3').textContent = tr('Progress saved locally', 'प्रोग्रेस ऑटो-सेव', ' • ');
+    $('authHeroFooter').textContent = tr(
+      'Logic • Speed • Accuracy — Trishakti Reasoning',
+      'तर्क • गति • सटीकता — त्रिशक्ति रीजनिंग',
+      ' | '
+    );
+
+    // Login Form Card
+    $('authHeading').textContent = tr('Welcome, Student!', 'स्वागत है, विद्यार्थी!');
+    $('authSubheading').textContent = tr(
+      'Enter your name and choose your preferred language to start.',
+      'शुरू करने के लिए अपना नाम लिखें और भाषा चुनें।'
+    );
+    $('lblAuthName').textContent = tr('Your Name', 'आपका नाम');
+    $('authFullName').placeholder = tr('e.g. Rahul Sharma', 'जैसे: राहुल शर्मा');
+    $('lblAuthLang').textContent = tr('Choose Language', 'भाषा चुनें');
+    $('lblAuthLangHint').textContent = tr(
+      'The entire website will switch to your selected language immediately.',
+      'पूरी वेबसाइट तुरंत आपकी चुनी हुई भाषा में बदल जाएगी।'
+    );
+    $('authSubmitBtn').textContent = tr('Start Learning →', 'पढ़ाई शुरू करें →');
+    $('lblAuthCacheNote').textContent = tr(
+      'Your name, language, and practice progress stay saved in this browser.',
+      'आपका नाम, भाषा और प्रोग्रेस इस ब्राउज़र में अपने आप सेव रहती है।'
+    );
+
+    // Highlight active language card on Login page
+    document.querySelectorAll('.auth-lang-card').forEach(btn => {
+      const active = btn.dataset.pickLang === lang;
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      btn.className = `auth-lang-card flex flex-col items-center justify-center gap-1 p-3 rounded-2xl border-2 transition focus-ring ${
+        active
+          ? 'border-blue-600 bg-blue-50 text-blue-800 shadow-subtle ring-2 ring-blue-200'
+          : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50'
+      }`;
+    });
+
+    // Dashboard Header & Toggle
+    $('dashBrandSub').textContent = tr('Student Practice Portal', 'त्रिशक्ति रीजनिंग • स्टूडेंट पोर्टल', ' • ');
+    $('lblDashReplay').textContent = tr('Intro', 'इंट्रो', '');
+    $('dashLogoutBtn').textContent = tr('Logout', 'बाहर जाएँ', '');
+    $('lblDashMobileLang').textContent = tr('🌐 Language', '🌐 भाषा');
+    $('dashUserMode').textContent = tr('Student', 'विद्यार्थी', '');
+
+    document.querySelectorAll('.dash-lang-btn').forEach(btn => {
+      const active = btn.dataset.dashLang === lang;
+      btn.className = `dash-lang-btn ${btn.closest('.md\\:hidden') ? 'px-2.5' : 'px-2'} py-1 rounded-md text-[11px] font-bold transition ${
+        active ? 'bg-blue-600 text-white shadow-subtle' : 'text-slate-600 hover:text-slate-900'
+      }`;
+    });
+
+    // Dashboard Banner & Headings
+    $('lblDashHello').textContent = tr('Welcome,', 'नमस्ते,');
+    $('lblDashMainHeading').textContent = tr('Reasoning', 'रीजनिंग', ' • ');
+    $('lblDashBannerSub').textContent = tr(
+      'Choose any active chapter below and start practicing topic by topic.',
+      'नीचे दिए गए अध्यायों में से कोई भी सक्रिय चैप्टर चुनें और टॉपिक-वार प्रैक्टिस शुरू करें।'
+    );
+    $('lblDashStatSolved').textContent = tr('Solved', 'हल');
+    $('lblDashStatAcc').textContent = tr('Accuracy', 'सटीकता');
+    $('lblDashStatStreak').textContent = tr('Best Streak', 'बेस्ट स्ट्रीक');
+    $('lblDashChaptersTitle').textContent = tr('Chapters', 'अध्याय');
+    $('lblDashChaptersSub').textContent = tr(
+      'Click an active chapter card to open it — more chapters coming soon.',
+      'चैप्टर खोलने के लिए कार्ड के बटन पर क्लिक करें — नए अध्याय जल्द जुड़ेंगे।'
+    );
+    $('dashFooter').textContent = tr(
+      'Trishakti Reasoning • Chapter-wise Reasoning Practice Platform',
+      'त्रिशक्ति रीजनिंग • अध्याय-वार रीजनिंग अभ्यास पोर्टल',
+      ' • '
+    );
+  }
+
+  // =========================================================================
   // SCREEN VISIBILITY
   // =========================================================================
   function hideAllScreens() {
@@ -59,18 +173,15 @@
   function showAuthScreen() {
     unmountActiveChapter();
     hideAllScreens();
+    syncGlobalLanguageUI();
     $('authView').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }
-
-  function currentUid() {
-    const u = window.TrishaktiAuth.getUser();
-    return u ? u.uid : 'guest';
   }
 
   function showDashboardScreen(updateHash = true, isRestore = false) {
     unmountActiveChapter();
     hideAllScreens();
+    syncGlobalLanguageUI();
     $('dashboardView').classList.remove('hidden');
     renderDashboard();
     window.TrishaktiStorage.saveLastRoute(currentUid(), 'chapters');
@@ -91,12 +202,18 @@
   function openChapter(chapterId, updateHash = true, isRestore = false) {
     const ch = window.TrishaktiChapters.getById(chapterId);
     if (!ch || ch.status !== 'active' || !ch.mountModule) {
-      showGlobalToast(`Chapter ${ch ? '0' + ch.number + ': ' + ch.title : ''} जल्द आ रहा है! अभी इस पर काम नहीं हुआ है।`, 'warn');
+      showGlobalToast(
+        tr(
+          `Chapter ${ch ? '0' + ch.number + ': ' + ch.titleEn : ''} is coming soon!`,
+          `अध्याय ${ch ? '0' + ch.number + ': ' + ch.titleHi : ''} जल्द आ रहा है!`
+        ),
+        'warn'
+      );
       return;
     }
     const mod = window[ch.mountModule];
     if (!mod || typeof mod.mount !== 'function') {
-      showGlobalToast('यह चैप्टर लोड नहीं हो सका। कृपया पेज रीफ्रेश करें।', 'error');
+      showGlobalToast(tr('Could not load chapter. Please refresh.', 'यह चैप्टर लोड नहीं हो सका। कृपया पेज रीफ्रेश करें।'), 'error');
       return;
     }
 
@@ -134,9 +251,9 @@
   }
 
   // =========================================================================
-  // AUTH SCREEN LOGIC (LOCAL)
+  // LOGIN FORM LOGIC (ONLY NAME + LANGUAGE)
   // =========================================================================
-  function setAuthAlert(message, type = 'error') {
+  function setAuthAlert(message) {
     const box = $('authAlert');
     if (!message) {
       box.classList.add('hidden');
@@ -144,108 +261,26 @@
       return;
     }
     box.classList.remove('hidden');
-    const cls = type === 'success'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-      : 'bg-rose-50 border-rose-200 text-rose-800';
-    box.className = `rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${cls}`;
     box.textContent = message;
   }
 
-  function setAuthMode(mode) {
-    authMode = mode;
-    setAuthAlert('');
-
-    const tabIn = $('tabSignInBtn');
-    const tabUp = $('tabSignUpBtn');
-    const activeCls = ['bg-white', 'text-blue-700', 'shadow-subtle'];
-    const inactiveCls = ['text-slate-600', 'hover:text-slate-900'];
-
-    tabIn.classList.remove(...activeCls, ...inactiveCls);
-    tabUp.classList.remove(...activeCls, ...inactiveCls);
-
-    if (mode === 'signup') {
-      tabUp.classList.add(...activeCls);
-      tabIn.classList.add(...inactiveCls);
-      tabUp.setAttribute('aria-selected', 'true');
-      tabIn.setAttribute('aria-selected', 'false');
-
-      $('authHeading').textContent = 'Create Student Account';
-      $('authSubheading').textContent = 'नया लोकल अकाउंट बनाएँ और अपनी प्रोग्रेस सेव रखें';
-      $('authNameField').classList.remove('hidden');
-      $('authConfirmPasswordField').classList.remove('hidden');
-      $('authPassword').setAttribute('autocomplete', 'new-password');
-      $('authSubmitBtn').textContent = 'Create Account →';
-    } else {
-      tabIn.classList.add(...activeCls);
-      tabUp.classList.add(...inactiveCls);
-      tabIn.setAttribute('aria-selected', 'true');
-      tabUp.setAttribute('aria-selected', 'false');
-
-      $('authHeading').textContent = 'Student Sign In';
-      $('authSubheading').textContent = 'अपने Trishakti Reasoning अकाउंट में लॉगिन करें';
-      $('authNameField').classList.add('hidden');
-      $('authConfirmPasswordField').classList.add('hidden');
-      $('authPassword').setAttribute('autocomplete', 'current-password');
-      $('authSubmitBtn').textContent = 'Sign In →';
-    }
-  }
-
-  function setAuthBusy(busy, label) {
-    const btn = $('authSubmitBtn');
-    btn.disabled = busy;
-    if (label) btn.textContent = label;
-    else btn.textContent = authMode === 'signup' ? 'Create Account →' : 'Sign In →';
-  }
-
-  async function handleAuthSubmit(e) {
+  function handleLoginSubmit(e) {
     e.preventDefault();
     setAuthAlert('');
 
-    const identifier = $('authEmail').value.trim();
-    const password = $('authPassword').value;
-    const fullName = $('authFullName').value.trim();
-    const confirmPassword = $('authConfirmPassword').value;
-
-    if (!identifier) {
-      setAuthAlert('कृपया अपना ईमेल या यूज़रनेम दर्ज करें।');
+    const nameVal = $('authFullName').value.trim();
+    if (!nameVal) {
+      setAuthAlert(tr('Please enter your name to continue.', 'कृपया आगे बढ़ने के लिए अपना नाम लिखें।'));
+      $('authFullName').focus();
       return;
     }
 
-    if (!password || password.length < 4) {
-      setAuthAlert('पासवर्ड कम से कम 4 अक्षरों का होना चाहिए।');
-      return;
-    }
-
-    if (authMode === 'signup') {
-      if (!fullName) {
-        setAuthAlert('कृपया अपना पूरा नाम लिखें।');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setAuthAlert('दोनों पासवर्ड एक जैसे (matching) नहीं हैं।');
-        return;
-      }
-      setAuthBusy(true, 'Creating account...');
-      try {
-        const user = await window.TrishaktiAuth.signUp(fullName, identifier, password);
-        showGlobalToast(`स्वागत है, ${user.displayName}! 🎉`, 'success');
-        handleAuthenticatedEntry();
-      } catch (err) {
-        setAuthAlert(err.message);
-      } finally {
-        setAuthBusy(false);
-      }
-    } else {
-      setAuthBusy(true, 'Signing in...');
-      try {
-        const user = await window.TrishaktiAuth.signIn(identifier, password);
-        showGlobalToast(`स्वागत है, ${user.displayName}!`, 'success');
-        handleAuthenticatedEntry();
-      } catch (err) {
-        setAuthAlert(err.message);
-      } finally {
-        setAuthBusy(false);
-      }
+    try {
+      const user = window.TrishaktiAuth.loginWithName(nameVal, curLang());
+      showGlobalToast(tr(`Welcome, ${user.displayName}! 🎉`, `स्वागत है, ${user.displayName}! 🎉`), 'success');
+      showDashboardScreen(true, false);
+    } catch (err) {
+      setAuthAlert(err.message);
     }
   }
 
@@ -304,13 +339,15 @@
     $('dashGreetingName').textContent = displayName;
     $('dashUserName').textContent = displayName;
     $('dashUserAvatar').textContent = initial;
-    $('dashUserMode').textContent = user && user.email ? user.email : 'Student Account';
 
     renderDashboardStatsOnly();
 
     const chapters = window.TrishaktiChapters.list;
     const activeCount = window.TrishaktiChapters.getActiveCount();
-    $('dashChaptersCountPill').textContent = `${activeCount} Active • ${chapters.length} Total`;
+    $('dashChaptersCountPill').textContent = tr(
+      `${activeCount} Active • ${chapters.length} Total`,
+      `${activeCount} सक्रिय • कुल ${chapters.length}`
+    );
 
     const grid = $('chaptersGrid');
     grid.innerHTML = '';
@@ -318,9 +355,18 @@
     chapters.forEach(ch => {
       const chNum = String(ch.number).padStart(2, '0');
       const card = document.createElement('article');
+      const title = tr(ch.titleEn, ch.titleHi, ' • ');
+      const desc = tr(ch.descriptionEn, ch.descriptionHi, ' — ');
 
       if (ch.status === 'active') {
         const sum = window.TrishaktiStorage.getChapterSummary(ch);
+        const btnText = sum.hasActiveSession
+          ? tr(`Continue Chapter ${chNum}`, `अध्याय ${chNum} जारी रखें`)
+          : tr(`Open Chapter ${chNum} — ${ch.titleEn}`, `अध्याय ${chNum} खोलें — ${ch.titleHi}`);
+        const progText = sum.totalSolved > 0
+          ? tr(`${sum.totalSolved} Solved • ${sum.accuracy}% Accuracy`, `${sum.totalSolved} हल • ${sum.accuracy}% सटीकता`)
+          : tr('Not started yet — start now!', 'अभी शुरू नहीं किया — अभी शुरू करें!');
+
         card.className = 'chapter-card chapter-card--active bg-white rounded-3xl border border-blue-200 p-5 sm:p-6 shadow-subtle flex flex-col justify-between gap-5';
         card.innerHTML = `
           <div class="space-y-4">
@@ -332,46 +378,43 @@
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5 mb-1">
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-100 text-blue-800">
-                      Chapter ${chNum}
+                      ${esc(tr(`Chapter ${chNum}`, `अध्याय ${chNum}`))}
                     </span>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
-                      ● Available
+                      ● ${esc(tr('Available', 'उपलब्ध'))}
                     </span>
-                    ${sum.hasActiveSession ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900">▶ Resume Ready</span>' : ''}
+                    ${sum.hasActiveSession ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900">▶ ${esc(tr('Resume Ready', 'जारी रखें'))}</span>` : ''}
                   </div>
-                  <h3 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight truncate">${esc(ch.title)}</h3>
-                  <div class="text-xs font-bold text-blue-700">${esc(ch.hiTitle)}</div>
+                  <h3 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight truncate">${esc(title)}</h3>
+                  <div class="text-xs font-bold text-blue-700">${esc(tr(ch.subtitleEn, ch.subtitleHi, ' • '))}</div>
                 </div>
               </div>
             </div>
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              ${esc(ch.description)}
+              ${esc(desc)}
             </p>
 
             <div class="flex flex-wrap gap-2 text-[11px] font-bold">
-              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${ch.totalQuestions} Questions</span>
-              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">${ch.classroomQuestions} Classroom + ${ch.extraQuestions} Extra</span>
-              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700">${ch.sectionsCount} Sections</span>
-              <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">Eng • Hindi • Bilingual</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">${ch.totalQuestions} ${esc(tr('Questions', 'प्रश्न'))}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700">${ch.classroomQuestions} ${esc(tr('Classroom', 'क्लासरूम'))} + ${ch.extraQuestions} ${esc(tr('Extra', 'एक्स्ट्रा'))}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700">${ch.sectionsCount} ${esc(tr('Sections', 'सेक्शन'))}</span>
             </div>
 
             <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex items-center justify-between gap-3 text-xs">
               <div>
-                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Your Progress</div>
-                <div class="font-extrabold text-slate-900 mt-0.5">
-                  ${sum.totalSolved > 0 ? `${sum.totalSolved} Solved • ${sum.accuracy}% Accuracy` : 'Not started yet — शुरू करें!'}
-                </div>
+                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${esc(tr('Your Progress', 'आपकी प्रोग्रेस'))}</div>
+                <div class="font-extrabold text-slate-900 mt-0.5">${esc(progText)}</div>
               </div>
               <div class="text-right shrink-0">
-                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Saved Sets</div>
+                <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">${esc(tr('Saved Sets', 'सेव्ड सेट्स'))}</div>
                 <div class="font-extrabold text-blue-700 mt-0.5">${sum.savedSetsCount}</div>
               </div>
             </div>
           </div>
 
           <button type="button" data-open-chapter="${esc(ch.id)}" class="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-subtle transition flex items-center justify-center gap-2 focus-ring">
-            <span>${sum.hasActiveSession ? 'Continue Chapter ' + chNum : 'Open Chapter ' + chNum + ' — ' + ch.title}</span>
+            <span>${esc(btnText)}</span>
             <span>→</span>
           </button>
         `;
@@ -387,25 +430,25 @@
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5 mb-1">
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-200 text-slate-600">
-                      Chapter ${chNum}
+                      ${esc(tr(`Chapter ${chNum}`, `अध्याय ${chNum}`))}
                     </span>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">
-                      🔒 Coming Soon
+                      🔒 ${esc(tr('Coming Soon', 'जल्द आ रहा है'))}
                     </span>
                   </div>
-                  <h3 class="text-xl sm:text-2xl font-black text-slate-700 leading-tight truncate">${esc(ch.title)}</h3>
-                  <div class="text-xs font-bold text-slate-500">${esc(ch.hiTitle)}</div>
+                  <h3 class="text-xl sm:text-2xl font-black text-slate-700 leading-tight truncate">${esc(title)}</h3>
+                  <div class="text-xs font-bold text-slate-500">${esc(tr(ch.subtitleEn, ch.subtitleHi, ' • '))}</div>
                 </div>
               </div>
             </div>
 
             <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              ${esc(ch.description)}
+              ${esc(desc)}
             </p>
           </div>
 
-          <button type="button" data-locked-chapter="${esc(ch.title)}" aria-disabled="true" class="w-full py-3.5 px-5 rounded-2xl bg-slate-200/80 hover:bg-slate-200 text-slate-600 text-sm font-bold transition flex items-center justify-center gap-2 cursor-not-allowed">
-            <span>🔒 जल्द आ रहा है (Coming Soon)</span>
+          <button type="button" data-locked-chapter="${esc(title)}" aria-disabled="true" class="w-full py-3.5 px-5 rounded-2xl bg-slate-200/80 hover:bg-slate-200 text-slate-600 text-sm font-bold transition flex items-center justify-center gap-2 cursor-not-allowed">
+            <span>🔒 ${esc(tr('Coming Soon', 'जल्द आ रहा है'))}</span>
           </button>
         `;
       }
@@ -418,26 +461,36 @@
   // EVENT WIRING
   // =========================================================================
   function bindEvents() {
-    $('tabSignInBtn').addEventListener('click', () => setAuthMode('signin'));
-    $('tabSignUpBtn').addEventListener('click', () => setAuthMode('signup'));
-    $('authForm').addEventListener('submit', handleAuthSubmit);
+    $('authForm').addEventListener('submit', handleLoginSubmit);
 
-    $('togglePasswordBtn').addEventListener('click', () => {
-      const inp = $('authPassword');
-      const isPwd = inp.type === 'password';
-      inp.type = isPwd ? 'text' : 'password';
-      $('togglePasswordBtn').textContent = isPwd ? 'Hide' : 'Show';
+    // Clicking a language option on the Login page translates everything LIVE!
+    $('authLangGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-lang]');
+      if (!btn) return;
+      const chosen = btn.dataset.pickLang;
+      setAuthAlert('');
+      window.TrishaktiLang.set(chosen);
+      window.TrishaktiAuth.updateUserLanguage(chosen);
+      syncGlobalLanguageUI();
     });
 
-    const handleQuickEnter = () => {
-      const nameVal = $('quickNameInput').value.trim();
-      const user = window.TrishaktiAuth.quickLogin(nameVal || 'Student');
-      showGlobalToast(`स्वागत है, ${user.displayName}!`, 'success');
-      handleAuthenticatedEntry();
-    };
-    $('quickEntryBtn').addEventListener('click', handleQuickEnter);
-    $('quickNameInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') handleQuickEnter();
+    // Global language toggle in Dashboard header (desktop & mobile)
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('[data-dash-lang]');
+      if (!btn) return;
+      const chosen = btn.dataset.dashLang;
+      window.TrishaktiLang.set(chosen);
+      window.TrishaktiAuth.updateUserLanguage(chosen);
+      syncGlobalLanguageUI();
+      if (!$('dashboardView').classList.contains('hidden')) {
+        renderDashboard();
+      }
+      const msgMap = {
+        en: 'Website language changed to English',
+        hi: 'पूरी वेबसाइट की भाषा हिंदी चुनी गई',
+        bilingual: 'Language: Bilingual (English + हिंदी)'
+      };
+      showGlobalToast(msgMap[chosen], 'info');
     });
 
     $('authReplayIntroBtn').addEventListener('click', () => {
@@ -458,24 +511,28 @@
       } catch (e) {
         window.location.hash = '';
       }
-      setAuthMode('signin');
+      $('authFullName').value = '';
+      setAuthAlert('');
       showAuthScreen();
-      showGlobalToast('आप सफलतापूर्वक Logout हो गए हैं।', 'info');
+      showGlobalToast(tr('You have logged out.', 'आप सफलतापूर्वक बाहर आ गए हैं।'), 'info');
     });
 
     $('chaptersGrid').addEventListener('click', e => {
       const openBtn = e.target.closest('[data-open-chapter]');
       if (openBtn) {
-        openChapter(openBtn.dataset.openChapter, true);
+        openChapter(openBtn.dataset.openChapter, true, false);
         return;
       }
       const lockedBtn = e.target.closest('[data-locked-chapter]');
       if (lockedBtn) {
-        showGlobalToast(`${lockedBtn.dataset.lockedChapter} — जल्द आ रहा है! 🔜`, 'warn');
+        showGlobalToast(
+          tr(`${lockedBtn.dataset.lockedChapter} — Coming soon! 🔜`, `${lockedBtn.dataset.lockedChapter} — जल्द आ रहा है! 🔜`),
+          'warn'
+        );
       }
     });
 
-    // Flush dashboard scroll position before refresh / app switch
+    // Save dashboard scroll position on refresh / app switch
     const persistDashScroll = () => {
       if (!activeChapterId && !$('dashboardView').classList.contains('hidden')) {
         window.TrishaktiStorage.saveScrollPos(currentUid(), 'dashboard', window.scrollY || window.pageYOffset || 0);
@@ -504,13 +561,12 @@
   }
 
   // =========================================================================
-  // BOOT SEQUENCE:
-  // - First visit in a browser tab -> Big Trishakti Reasoning Intro Animation
-  // - Refresh (F5) in same tab    -> Skip intro instantly & restore exact page!
+  // BOOT SEQUENCE
   // =========================================================================
   window.addEventListener('DOMContentLoaded', () => {
     window.TrishaktiIntro.bindControls();
     bindEvents();
+    syncGlobalLanguageUI();
 
     let introDone = false;
     let pendingUser = null;
@@ -530,7 +586,6 @@
     });
 
     if (window.TrishaktiStorage.hasSeenIntroThisTab()) {
-      // Refresh in same tab: stay instantly on exact page without intro flash!
       introDone = true;
       resolveInitialRoute(true);
     } else {

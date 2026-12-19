@@ -4,7 +4,7 @@ Full-fledged chapter-wise Reasoning Practice Portal — zero backend, zero Fireb
 
 ## Flow
 1. **Big Intro Animation** — Full-screen **Trishakti Reasoning** animated intro with the golden **Trishakti Defence** crest (`assets/trishakti-logo.png`), `Logic • Speed • Accuracy`, `Skip Intro →`, and `↻ Intro` replay button.
-2. **Local Student Login Page** — Sign In, Create Account (Name + Email/Username + Password), or Quick Entry (Name only). Accounts and progress are saved locally per student in the browser (`localStorage`).
+2. **Simple Student Login Page** — Students only enter their **Name** and choose their preferred website language (**English** | **हिंदी** | **Bilingual**). Selecting a language switches the **entire portal** immediately (Login, Dashboard, Chapters, and Chapter 1) and persists in browser cache (`localStorage`).
 3. **Reasoning Hub (Dashboard)** — Shows the **REASONING** heading, student greeting, overall stats, and scalable **Chapters** grid:
    - **Chapter 01: Series (Number Series)** — Live! Complete **70-question** practice hub (`49 Classroom PDF Q1–Q49 + 21 Extra Questions`), **8 sections**, filters, MCQ / Type Answer mode, **English / हिंदी / Bilingual** language switcher, streak praise, detailed step-by-step solutions, saved sets, review mode, and auto-save resume progress.
    - **Chapter 02: Alphabet Series** — Listed as a *Coming Soon* placeholder card.

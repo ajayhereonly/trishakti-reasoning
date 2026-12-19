@@ -35,6 +35,9 @@
   }
 
   function lang() {
+    if (window.TrishaktiLang && typeof window.TrishaktiLang.get === 'function') {
+      return window.TrishaktiLang.get();
+    }
     const l = appState.filters && appState.filters.lang;
     return l === 'en' || l === 'hi' ? l : 'bilingual';
   }
@@ -640,6 +643,12 @@
 
   function applyLanguage(newLang) {
     if (!['en', 'hi', 'bilingual'].includes(newLang)) return;
+    if (window.TrishaktiLang && typeof window.TrishaktiLang.set === 'function') {
+      window.TrishaktiLang.set(newLang);
+    }
+    if (window.TrishaktiAuth && typeof window.TrishaktiAuth.updateUserLanguage === 'function') {
+      window.TrishaktiAuth.updateUserLanguage(newLang);
+    }
     appState.filters.lang = newLang;
     saveState();
     syncStaticLabels();
@@ -650,8 +659,8 @@
     if (currentView === 'summary') refreshSummaryLanguage();
     updateHeader();
     const labelMap = {
-      en: 'Language switched to English',
-      hi: 'भाषा हिंदी चुनी गई',
+      en: 'Website language changed to English',
+      hi: 'पूरी वेबसाइट की भाषा हिंदी चुनी गई',
       bilingual: 'Language: Bilingual (English + हिंदी)'
     };
     showToast(labelMap[newLang], 'info');
@@ -663,9 +672,10 @@
   function loadState() {
     const uid = currentUser ? currentUser.uid : 'guest';
     const parsed = window.TrishaktiStorage.readLocal(STORAGE_PREFIX, uid);
+    const globalLang = window.TrishaktiLang ? window.TrishaktiLang.get() : 'bilingual';
     if (parsed && typeof parsed === 'object') {
       appState = {
-        filters: { source: 'all', level: 'all', mode: 'mcq', lang: 'bilingual', ...(parsed.filters || {}) },
+        filters: { source: 'all', level: 'all', mode: 'mcq', ...(parsed.filters || {}), lang: globalLang },
         stats: { totalSolved: 0, totalCorrect: 0, currentStreak: 0, bestStreak: 0, ...(parsed.stats || {}) },
         activeSession: parsed.activeSession || null,
         savedSets: Array.isArray(parsed.savedSets) ? parsed.savedSets : [],
@@ -677,7 +687,7 @@
       activeReviewSetId = appState.activeReviewSetId;
     } else {
       appState = {
-        filters: { source: 'all', level: 'all', mode: 'mcq', lang: 'bilingual' },
+        filters: { source: 'all', level: 'all', mode: 'mcq', lang: globalLang },
         stats: { totalSolved: 0, totalCorrect: 0, currentStreak: 0, bestStreak: 0 },
         activeSession: null,
         savedSets: [],
