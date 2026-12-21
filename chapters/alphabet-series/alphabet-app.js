@@ -101,7 +101,7 @@
               </div>
               <div class="leading-tight truncate">
                 <div class="font-bold text-slate-900 text-sm sm:text-base truncate">${esc(tr('Alphabet Series • Ch 02', 'वर्णमाला श्रृंखला • Ch 02'))}</div>
-                <div class="text-[11px] text-slate-500 hidden sm:block">${esc(tr('2D Horizontal Step-by-Step (Q.1, Q.2, Q.4)', '2D चरण-दर-चरण हल (Q.1, Q.2, Q.4)'))}</div>
+                <div class="text-[11px] text-slate-500 hidden sm:block">${esc(tr('Theory 1–5 & 9 Practice Questions (2D Board)', 'थ्योरी 1–5 व 9 अभ्यास प्रश्न (2D बोर्ड)'))}</div>
               </div>
             </div>
 
