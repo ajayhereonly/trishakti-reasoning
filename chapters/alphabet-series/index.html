@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Alphabetical Series (Q.1, Q.2, Q.4) — 2D Horizontal Step-by-Step</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+Devanagari:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-main: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      font-family: var(--font-main);
+      background-color: #ffffff;
+      color: #000000;
+      overflow-x: hidden;
+    }
+
+    /* Full-screen horizontal-friendly page container */
+    .screen {
+      display: none;
+      width: 100%;
+      min-height: 100vh;
+      padding: 12px 16px;
+    }
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      animation: fadeSlide 0.22s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 13-column strict horizontal grid for A-M and N-Z */
+    .alpha-row {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+    }
+    @media (min-width: 640px) {
+      .alpha-row { gap: 6px; }
+    }
+
+    /* 2D Letter Tile — Strictly B&W, RED (Step 1), BLUE (Step 2) */
+    .tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 1px;
+      background: #ffffff;
+      border: 2px solid #000000;
+      box-shadow: 0 2px 0 #000000;
+      color: #000000;
+      user-select: none;
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 0.2s ease,
+                  border-color 0.2s ease,
+                  color 0.2s ease;
+    }
+    @media (min-width: 640px) {
+      .tile { padding: 7px 2px; box-shadow: 0 3px 0 #000000; }
+    }
+
+    .tile-red-soft {
+      background: #fee2e2;
+      border-color: #dc2626;
+      box-shadow: 0 2px 0 #991b1b;
+      color: #b91c1c;
+    }
+    .tile-red-active {
+      background: #dc2626;
+      border-color: #7f1d1d;
+      box-shadow: 0 4px 0 #7f1d1d, 0 0 12px rgba(220, 38, 38, 0.45);
+      color: #ffffff;
+      transform: translateY(-4px) scale(1.07);
+      z-index: 20;
+    }
+    .tile-blue-soft {
+      background: #dbeafe;
+      border-color: #2563eb;
+      box-shadow: 0 2px 0 #1e40af;
+      color: #1d4ed8;
+    }
+    .tile-blue-active {
+      background: #2563eb;
+      border-color: #1e3a8a;
+      box-shadow: 0 4px 0 #1e3a8a, 0 0 14px rgba(37, 99, 235, 0.5);
+      color: #ffffff;
+      transform: translateY(-5px) scale(1.09);
+      z-index: 25;
+    }
+    .tile-blue-final {
+      background: #1d4ed8;
+      border: 3px solid #000000;
+      box-shadow: 0 4px 0 #000000, 0 0 18px rgba(37, 99, 235, 0.6);
+      color: #ffffff;
+      transform: translateY(-6px) scale(1.12);
+      z-index: 28;
+    }
+
+    /* Subtle B&W grid for 2D board */
+    .board-grid {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(0,0,0,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,0,0,0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Floating 2D Pointer */
+    .pointer-badge {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 35;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    /* SVG Hop Arc Animation */
+    .hop-arc {
+      fill: none;
+      stroke-linecap: round;
+      stroke-dasharray: 240;
+      stroke-dashoffset: 0;
+      animation: drawArc 0.28s ease-out forwards;
+    }
+    @keyframes drawArc {
+      from { stroke-dashoffset: 240; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Portrait mobile gentle hint banner */
+    @media (orientation: landscape) {
+      #rotateHint { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Gentle portrait hint on narrow phones (disappears automatically in landscape) -->
+  <div id="rotateHint" class="sm:hidden w-full bg-black text-white text-center text-[11px] font-bold py-1.5 px-3">
+    📱 बेहतर 2D व्यू के लिए फोन को आड़ा (Horizontal) घुमाएँ / Rotate phone horizontally for best view
+  </div>
+
+  <!-- =========================================================
+       PAGE 1: LANGUAGE CHOICE ONLY (Hindi or English)
+       ========================================================= -->
+  <section id="pageLang" class="screen active">
+    <div class="w-full max-w-xl border-2 border-black bg-white p-6 sm:p-10 shadow-[6px_6px_0_#000000] text-center space-y-6">
+      <div>
+        <div class="inline-block px-3 py-1 bg-black text-white text-xs font-extrabold tracking-wider uppercase mb-2">
+          Series 1 • Q.1, Q.2, Q.4
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-black">
+          भाषा चुनें / Choose Language
+        </h1>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <button id="chooseHiBtn" type="button" class="py-6 sm:py-8 px-4 border-2 border-black bg-white hover:bg-black hover:text-white transition font-black text-xl sm:text-2xl shadow-[4px_4px_0_#dc2626] active:translate-y-0.5 cursor-pointer">
+          हिन्दी
+        </button>
+        <button id="chooseEnBtn" type="button" class="py-6 sm:py-8 px-4 border-2 border-black bg-white hover:bg-black hover:text-white transition font-black text-xl sm:text-2xl shadow-[4px_4px_0_#2563eb] active:translate-y-0.5 cursor-pointer">
+          English
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PAGE 2: QUESTION PAGE (Q.1, Q.2, Q.4 in Chosen Language)
+       ========================================================= -->
+  <section id="pageQuestion" class="screen">
+    <div class="w-full max-w-4xl border-2 border-black bg-white p-5 sm:p-8 shadow-[6px_6px_0_#000000] flex flex-col justify-between gap-5">
+      <!-- Top Row with Question Selector -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black pb-3">
+        <div class="flex items-center gap-1.5">
+          <button id="selQ1Btn" type="button" class="px-3 py-1 border-2 border-black text-xs font-black cursor-pointer transition">Q.1</button>
+          <button id="selQ2Btn" type="button" class="px-3 py-1 border-2 border-black text-xs font-black cursor-pointer transition">Q.2</button>
+          <button id="selQ4Btn" type="button" class="px-3 py-1 border-2 border-black text-xs font-black cursor-pointer transition">Q.4</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="qHeaderSeries" class="hidden sm:inline text-xs font-extrabold text-neutral-700"></span>
+          <button id="switchLangFromQ" type="button" class="px-2.5 py-1 border border-black text-xs font-bold hover:bg-neutral-100 cursor-pointer"></button>
+          <span id="qHeaderNum" class="px-3 py-1 bg-black text-white text-xs font-extrabold"></span>
+        </div>
+      </div>
+
+      <!-- Main Question Text -->
+      <div class="py-2">
+        <h2 id="qMainText" class="text-xl sm:text-3xl font-extrabold text-black leading-snug"></h2>
+      </div>
+
+      <!-- 4 Clean Options -->
+      <div id="qOptionsGrid" class="grid grid-cols-2 gap-3 sm:gap-4"></div>
+
+      <!-- Bottom Action Bar: Prev Q | Watch 2D Solution | Next Q -->
+      <div class="pt-3 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
+        <button id="prevQBtn" type="button" class="px-3.5 py-2 border-2 border-black bg-white hover:bg-neutral-100 text-xs font-extrabold disabled:opacity-35 cursor-pointer">
+          ⬅ <span id="prevQLabel"></span>
+        </button>
+
+        <button id="openSolutionBtn" type="button" class="px-6 py-2.5 bg-black hover:bg-neutral-800 text-white font-black text-sm sm:text-base border-2 border-black shadow-[4px_4px_0_#dc2626] flex items-center gap-2 cursor-pointer active:translate-y-0.5 transition">
+          <span class="text-base">▶</span>
+          <span id="openSolutionLabel"></span>
+        </button>
+
+        <button id="nextQBtn" type="button" class="px-3.5 py-2 border-2 border-black bg-white hover:bg-neutral-100 text-xs font-extrabold disabled:opacity-35 cursor-pointer">
+          <span id="nextQLabel"></span> ➡
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       PAGE 3: HORIZONTAL 2D A-Z ANIMATION BOARD
+       (Q.1, Q.2, Q.4 + Simple Left->Left Minus Demo)
+       ========================================================= -->
+  <section id="pageBoard" class="screen">
+    <div class="w-full max-w-5xl border-2 border-black bg-white shadow-[5px_5px_0_#000000] overflow-hidden">
+
+      <!-- Compact Top Header Bar -->
+      <div class="px-3 sm:px-5 py-2 border-b-2 border-black bg-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="backToQBtn" type="button" class="px-2.5 py-1 border border-black text-xs font-extrabold hover:bg-neutral-100 cursor-pointer" title="Back to Question">
+            ⬅
+          </button>
+          <button id="boardQ1Btn" type="button" class="px-2.5 py-0.5 border border-black text-xs font-black cursor-pointer">Q.1</button>
+          <button id="boardQ2Btn" type="button" class="px-2.5 py-0.5 border border-black text-xs font-black cursor-pointer">Q.2</button>
+          <button id="boardQ4Btn" type="button" class="px-2.5 py-0.5 border border-black text-xs font-black cursor-pointer">Q.4</button>
+          <span id="boardModeTag" class="hidden md:inline-block px-2.5 py-0.5 bg-black text-white text-xs font-extrabold"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="switchLangFromBoard" type="button" class="px-2 py-0.5 border border-black text-[11px] font-extrabold hover:bg-neutral-100 cursor-pointer"></button>
+          <span id="stepPill" class="px-2.5 py-0.5 border border-black text-xs font-black">0 / 10</span>
+        </div>
+      </div>
+
+      <!-- Compact Question + Live 1-Line Teaching Narration -->
+      <div class="px-3 sm:px-5 py-2.5 border-b-2 border-black bg-neutral-50 space-y-1">
+        <div id="boardQuestionLine" class="text-xs sm:text-base font-extrabold text-black leading-snug"></div>
+        <div id="boardNarrationLine" class="text-xs sm:text-sm font-bold text-neutral-800 flex flex-wrap items-center justify-between gap-2">
+          <span id="narrationText"></span>
+          <span id="formulaPill" class="hidden px-2.5 py-0.5 border-2 border-black bg-white text-xs sm:text-sm font-black"></span>
+        </div>
+      </div>
+
+      <!-- 2D Horizontal A-Z Board (A-M Row 1, N-Z Row 2) -->
+      <div class="px-2 sm:px-5 pt-2 pb-3 board-grid relative">
+        <!-- Left / Right End Mini Labels -->
+        <div class="flex items-center justify-between text-[10px] sm:text-xs font-extrabold mb-1">
+          <span id="leftEndLabel" class="px-2 py-0.5 border border-black bg-white"></span>
+          <span id="rightEndLabel" class="px-2 py-0.5 border border-black bg-white"></span>
+        </div>
+
+        <!-- Board Wrapper for SVG Arcs + Pointer -->
+        <div id="boardWrapper" class="relative pt-8 pb-1">
+          <svg id="hopSvg" class="absolute inset-0 w-full h-full pointer-events-none z-30 overflow-visible"></svg>
+
+          <!-- Floating 2D Pointer -->
+          <div id="pointerBadge" class="pointer-badge opacity-0">
+            <div class="flex flex-col items-center">
+              <div id="pointerPill" class="px-2 py-0.5 bg-red-600 text-white text-[10px] sm:text-xs font-black border border-black whitespace-nowrap"></div>
+              <div class="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px] border-t-black"></div>
+            </div>
+          </div>
+
+          <!-- Row 1: A to M (1 to 13) -->
+          <div id="rowAM" class="alpha-row mb-6 sm:mb-7"></div>
+
+          <!-- Row 2: N to Z (14 to 26) -->
+          <div id="rowNZ" class="alpha-row"></div>
+        </div>
+      </div>
+
+      <!-- Centered Play / Pause Controls + Switch to Minus Demo / Next Q -->
+      <div class="px-3 sm:px-5 py-2.5 border-t-2 border-black bg-white flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Reset -->
+        <button id="resetBtn" type="button" class="px-3 py-1.5 border-2 border-black bg-white hover:bg-neutral-100 text-xs font-extrabold cursor-pointer">
+          🔄 <span id="resetLabel"></span>
+        </button>
+
+        <!-- Center: Prev | BIG PLAY/PAUSE | Next -->
+        <div class="flex items-center gap-2">
+          <button id="prevBtn" type="button" class="w-9 h-9 border-2 border-black bg-white hover:bg-neutral-100 font-black text-sm flex items-center justify-center disabled:opacity-35 cursor-pointer" title="Previous">
+            ⏮
+          </button>
+          <button id="playPauseBtn" type="button" class="px-5 h-10 bg-black hover:bg-neutral-800 text-white border-2 border-black font-black text-sm flex items-center gap-2 shadow-[3px_3px_0_#dc2626] cursor-pointer">
+            <span id="playIcon" class="text-base">▶</span>
+            <span id="playLabel"></span>
+          </button>
+          <button id="nextBtn" type="button" class="w-9 h-9 border-2 border-black bg-white hover:bg-neutral-100 font-black text-sm flex items-center justify-center disabled:opacity-35 cursor-pointer" title="Next">
+            ⏭
+          </button>
+        </div>
+
+        <!-- Right: Minus Demo Toggle -->
+        <button id="switchDemoBtn" type="button" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white border-2 border-black text-xs font-extrabold shadow-[2px_2px_0_#000000] cursor-pointer">
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+      const QUESTIONS = {
+        q1: {
+          id: 'q1',
+          numHi: 'प्रश्न 1',
+          numEn: 'Q.1',
+          qHi: 'प्र.1 अंग्रेजी वर्णमाला में कौन-सा अक्षर बाएँ से 4थे के दाएँ 6ठा होगा?',
+          qEn: 'Q.1 Which letter will be 6th to the right of 4th from the left end in the English alphabetical series?',
+          options: [
+            { k: 'A', v: 'I' },
+            { k: 'B', v: 'J' },
+            { k: 'C', v: 'K' },
+            { k: 'D', v: 'L' }
+          ],
+          correct: 'J',
+          correctOpt: '(B) J',
+          anchorIdx: 3, // D
+          tagHi: 'Q.1 हल (बायाँ + दायाँ = जोड़)',
+          tagEn: 'Q.1 Solution (Left + Right = ADD)',
+          boardQHi: `प्र.1: <span class="text-red-600 underline decoration-2">बाएँ से 4थे</span> के <span class="text-blue-600 underline decoration-2">दाएँ 6ठा</span> अक्षर कौन-सा होगा?`,
+          boardQEn: `Q.1: <span class="text-blue-600 underline decoration-2">6th to the right</span> of <span class="text-red-600 underline decoration-2">4th from the left end</span>?`
+        },
+        q2: {
+          id: 'q2',
+          numHi: 'प्रश्न 2',
+          numEn: 'Q.2',
+          qHi: 'प्र.2 अंग्रेजी वर्णमाला में कौन-सा अक्षर दाएँ से 5वें के बाएँ 6ठा होगा?',
+          qEn: 'Q.2 Which letter will be 6th to the left of 5th from the right end in the English alphabetical series?',
+          options: [
+            { k: 'A', v: 'K' },
+            { k: 'B', v: 'O' },
+            { k: 'C', v: 'P' },
+            { k: 'D', v: 'Q' }
+          ],
+          correct: 'P',
+          correctOpt: '(C) P',
+          anchorIdx: 21, // V
+          tagHi: 'Q.2 हल (दायाँ + बायाँ = जोड़)',
+          tagEn: 'Q.2 Solution (Right + Left = ADD)',
+          boardQHi: `प्र.2: <span class="text-red-600 underline decoration-2">दाएँ से 5वें</span> के <span class="text-blue-600 underline decoration-2">बाएँ 6ठा</span> अक्षर कौन-सा होगा?`,
+          boardQEn: `Q.2: <span class="text-blue-600 underline decoration-2">6th to the left</span> of <span class="text-red-600 underline decoration-2">5th from the right end</span>?`
+        },
+        q4: {
+          id: 'q4',
+          numHi: 'प्रश्न 4',
+          numEn: 'Q.4',
+          qHi: 'प्र.4 अंग्रेजी वर्णमाला में कौन-सा अक्षर बाएँ से 7वें के बाएँ 17वाँ होगा?',
+          qEn: 'Q.4 Which letter will be 17th to the left of 7th from the left end in the English alphabetical series?',
+          options: [
+            { k: 'A', v: 'O' },
+            { k: 'B', v: 'P' },
+            { k: 'C', v: 'Q' },
+            { k: 'D', v: 'J' }
+          ],
+          correct: 'P',
+          correctOpt: '(B) P',
+          anchorIdx: 6, // G
+          tagHi: 'Q.4 हल (बायाँ − बायाँ = ऋणात्मक → +26)',
+          tagEn: 'Q.4 Solution (Left − Left = Negative → +26)',
+          boardQHi: `प्र.4: <span class="text-red-600 underline decoration-2">बाएँ से 7वें</span> के <span class="text-blue-600 underline decoration-2">बाएँ 17वाँ</span> अक्षर कौन-सा होगा?`,
+          boardQEn: `Q.4: <span class="text-blue-600 underline decoration-2">17th to the left</span> of <span class="text-red-600 underline decoration-2">7th from the left end</span>?`
+        }
+      };
+
+      const Q_ORDER = ['q1', 'q2', 'q4'];
+
+      const state = {
+        lang: 'hi',
+        screen: 'lang',
+        currentQ: 'q1',
+        demoMode: 'q1',
+        step: 0,
+        steps: [],
+        isPlaying: false,
+        timerId: null
+      };
+
+      const COPY = {
+        hi: {
+          series: 'Series 1: सामान्य वर्णमाला श्रृंखला (A–Z)',
+          switchLang: 'English',
+          openSol: 'हल देखें (2D एनीमेशन)',
+          prevQ: 'पिछला प्रश्न',
+          nextQ: 'अगला प्रश्न',
+          leftEnd: '⬅ बायाँ छोर (A = 1)',
+          rightEnd: 'दायाँ छोर (Z = 26) ➡',
+          play: 'चलाएँ',
+          pause: 'रोकें',
+          reset: 'रीसेट',
+          minusTag: 'डेमो: बायाँ → बायाँ (घटाव / Minus)',
+          toMinusBtn: 'बायाँ → बायाँ (Minus डेमो) ➡',
+          toQBtn: '⬅ प्रश्न हल पर वापस',
+          qMinusHtml: `उदाहरण (Minus): <span class="text-red-600 underline decoration-2">बाएँ से 10वें</span> के <span class="text-blue-600 underline decoration-2">बाएँ 4था</span> अक्षर कौन-सा होगा?`
+        },
+        en: {
+          series: 'Series 1: Normal Alphabetical Series (A–Z)',
+          switchLang: 'हिन्दी',
+          openSol: 'Watch 2D Solution',
+          prevQ: 'Prev Q',
+          nextQ: 'Next Q',
+          leftEnd: '⬅ Left End (A = 1)',
+          rightEnd: 'Right End (Z = 26) ➡',
+          play: 'Play',
+          pause: 'Pause',
+          reset: 'Reset',
+          minusTag: 'Demo: Left → Left (SUBTRACT)',
+          toMinusBtn: 'If Left → Left? (Minus Demo) ➡',
+          toQBtn: '⬅ Back to Question',
+          qMinusHtml: `Example (Minus): <span class="text-blue-600 underline decoration-2">4th to the left</span> of <span class="text-red-600 underline decoration-2">10th from the left end</span>?`
+        }
+      };
+
+      function buildQ1Steps(lang) {
+        const hi = lang === 'hi';
+        const steps = [{
+          phase: 0, activeIdx: null, red: [], blue: [], arcs: [], pointer: '', formula: '',
+          text: hi
+            ? 'नीचे बीच में <strong>▶ चलाएँ</strong> दबाएँ — पहले समझते हैं शुरुआत कहाँ से करनी है।'
+            : 'Tap <strong>▶ Play</strong> below — first let’s see where to start.'
+        }];
+
+        const redIds = [0, 1, 2, 3];
+        const arcs = [];
+        redIds.forEach((idx, k) => {
+          const ch = ALPHABET[idx];
+          const c = k + 1;
+          if (k > 0) arcs.push({ from: redIds[k - 1], to: idx, color: '#dc2626' });
+          const isLast = c === 4;
+          steps.push({
+            phase: 1, activeIdx: idx, red: redIds.slice(0, k + 1), blue: [], arcs: [...arcs],
+            pointer: isLast ? `4 (${ch}) ★` : `${c}`,
+            formula: `${hi ? 'बाएँ से' : 'Left'}: ${c} → ${ch}`,
+            text: isLast
+              ? (hi
+                  ? `<span class="text-red-600">बाएँ से 4था अक्षर = <strong>D</strong> मिला!</span> अब प्रश्न में <strong>दाएँ 6ठा</strong> कहा है → आगे बढ़ें।`
+                  : `<span class="text-red-600">Reached 4th from Left = <strong>D</strong>!</span> Now question says <strong>6th to the RIGHT</strong> → move right.`)
+              : (hi
+                  ? `<span class="text-red-600">शुरुआत बाएँ से (A):</span> गिनती <strong>${c} → ${ch}</strong> (4 तक)`
+                  : `<span class="text-red-600">Start from Left (A):</span> Counting <strong>${c} → ${ch}</strong> (to 4th)`)
+          });
+        });
+
+        const blueIds = [4, 5, 6, 7, 8, 9];
+        blueIds.forEach((idx, m) => {
+          const ch = ALPHABET[idx];
+          const s = m + 1;
+          const prev = m === 0 ? 3 : blueIds[m - 1];
+          arcs.push({ from: prev, to: idx, color: '#2563eb' });
+          const isFinal = s === 6;
+          steps.push({
+            phase: isFinal ? 3 : 2, activeIdx: idx, red: [...redIds], blue: blueIds.slice(0, m + 1), arcs: [...arcs],
+            pointer: isFinal ? `Ans: ${ch}` : `+${s}`,
+            formula: isFinal ? `4 (L) + 6 (R) = 10 → ${ch}` : `D(4) + ${s} = ${idx + 1} (${ch})`,
+            text: isFinal
+              ? (hi
+                  ? `<span class="text-blue-600">उत्तर: <strong>(B) J</strong>!</span> आगे ही बढ़ते गए, इसलिए <strong>बायाँ + दायाँ जुड़ गया (4 + 6 = 10 → J)</strong>।`
+                  : `<span class="text-blue-600">Answer: <strong>(B) J</strong>!</span> Kept moving forward, so <strong>Left + Right ADDED (4 + 6 = 10 → J)</strong>!`)
+              : (hi
+                  ? `<span class="text-blue-600">D के दाएँ ओर (➡):</span> कदम <strong>+${s} → ${ch}</strong> (स्थान ${idx + 1})`
+                  : `<span class="text-blue-600">Moving RIGHT from D (➡):</span> Step <strong>+${s} → ${ch}</strong> (Pos ${idx + 1})`)
+          });
+        });
+        return steps;
+      }
+
+      function buildQ2Steps(lang) {
+        const hi = lang === 'hi';
+        const steps = [{
+          phase: 0, activeIdx: null, red: [], blue: [], arcs: [], pointer: '', formula: '',
+          text: hi
+            ? 'इस प्रश्न में शुरुआत <strong>दाएँ छोर (Z)</strong> से करनी है। <strong>▶ चलाएँ</strong> दबाएँ।'
+            : 'Here we start from the <strong>Right End (Z)</strong>. Tap <strong>▶ Play</strong>.'
+        }];
+
+        const redIds = [25, 24, 23, 22, 21];
+        const arcs = [];
+        redIds.forEach((idx, k) => {
+          const ch = ALPHABET[idx];
+          const c = k + 1;
+          if (k > 0) arcs.push({ from: redIds[k - 1], to: idx, color: '#dc2626' });
+          const isLast = c === 5;
+          steps.push({
+            phase: 1, activeIdx: idx, red: redIds.slice(0, k + 1), blue: [], arcs: [...arcs],
+            pointer: isLast ? `R:${c} (${ch}) ★` : `R:${c}`,
+            formula: `${hi ? 'दाएँ से' : 'Right'}: ${c} → ${ch}`,
+            text: isLast
+              ? (hi
+                  ? `<span class="text-red-600">दाएँ से 5वाँ अक्षर = <strong>V</strong> मिला!</span> अब V के <strong>बाएँ (⬅) 6ठा</strong> जाना है → इसी दिशा में आगे बढ़ें।`
+                  : `<span class="text-red-600">Reached 5th from Right = <strong>V</strong>!</span> Now move <strong>6th to the LEFT (⬅)</strong> → keep going left!`)
+              : (hi
+                  ? `<span class="text-red-600">शुरुआत दाएँ छोर (Z) से (⬅):</span> गिनती <strong>${c} → ${ch}</strong> (5 तक)`
+                  : `<span class="text-red-600">Start from Right End (Z) (⬅):</span> Counting <strong>${c} → ${ch}</strong> (to 5th)`)
+          });
+        });
+
+        const blueIds = [20, 19, 18, 17, 16, 15];
+        blueIds.forEach((idx, m) => {
+          const ch = ALPHABET[idx];
+          const s = m + 1;
+          const prev = m === 0 ? 21 : blueIds[m - 1];
+          arcs.push({ from: prev, to: idx, color: '#2563eb' });
+          const isFinal = s === 6;
+          const rightPos = 5 + s;
+          steps.push({
+            phase: isFinal ? 3 : 2, activeIdx: idx, red: [...redIds], blue: blueIds.slice(0, m + 1), arcs: [...arcs],
+            pointer: isFinal ? `Ans: ${ch}` : `+${s}`,
+            formula: isFinal
+              ? `5(R) + 6(L) = 11(R) → 27−11 = 16 → ${ch}`
+              : `5 + ${s} = ${rightPos}(R) → ${ch}`,
+            text: isFinal
+              ? (hi
+                  ? `<span class="text-blue-600">उत्तर: <strong>(C) P</strong>!</span> दाएँ से 5 + 6 = <strong>11वाँ</strong>, और बाएँ से <strong>27 − 11 = 16वाँ = P</strong>!`
+                  : `<span class="text-blue-600">Answer: <strong>(C) P</strong>!</span> 5 + 6 = <strong>11th from Right</strong> = <strong>27 − 11 = 16th from Left = P</strong>!`)
+              : (hi
+                  ? `<span class="text-blue-600">V के बाएँ ओर (⬅):</span> कदम <strong>+${s} → ${ch}</strong> (दाएँ से ${rightPos}वाँ)`
+                  : `<span class="text-blue-600">Moving LEFT of V (⬅):</span> Step <strong>+${s} → ${ch}</strong> (${rightPos}th from Right)`)
+          });
+        });
+        return steps;
+      }
+
+      function buildQ4Steps(lang) {
+        const hi = lang === 'hi';
+        const steps = [{
+          phase: 0, activeIdx: null, red: [], blue: [], arcs: [], pointer: '', formula: '',
+          text: hi
+            ? 'ध्यान दें: यहाँ बाएँ से 7 के <strong>बाएँ 17</strong> जाना है (A से पीछे जाकर Z पर घूमेगा!) — <strong>▶ चलाएँ</strong> दबाएँ।'
+            : 'Watch closely: 17th to the LEFT of 7th from Left wraps past A back to Z! Tap <strong>▶ Play</strong>.'
+        }];
+
+        const redIds = [0, 1, 2, 3, 4, 5, 6];
+        const arcs = [];
+        redIds.forEach((idx, k) => {
+          const ch = ALPHABET[idx];
+          const c = k + 1;
+          if (k > 0) arcs.push({ from: redIds[k - 1], to: idx, color: '#dc2626' });
+          const isLast = c === 7;
+          steps.push({
+            phase: 1, activeIdx: idx, red: redIds.slice(0, k + 1), blue: [], arcs: [...arcs],
+            pointer: isLast ? `7 (${ch}) ★` : `${c}`,
+            formula: `${hi ? 'बाएँ से' : 'Left'}: ${c} → ${ch}`,
+            text: isLast
+              ? (hi
+                  ? `<span class="text-red-600">बाएँ से 7वाँ अक्षर = <strong>G</strong> मिला!</span> अब G से <strong>17 कदम पीछे (⬅ बाएँ)</strong> चलना है!`
+                  : `<span class="text-red-600">Reached 7th from Left = <strong>G</strong>!</span> Now walk <strong>17 steps BACK Left (⬅)</strong>!`)
+              : (hi
+                  ? `<span class="text-red-600">बाएँ से गिनती (➡):</span> <strong>${c} → ${ch}</strong> (7 तक)`
+                  : `<span class="text-red-600">Counting from Left (➡):</span> <strong>${c} → ${ch}</strong> (to 7th)`)
+          });
+        });
+
+        const blueIds = [5, 4, 3, 2, 1, 0, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15];
+        blueIds.forEach((idx, m) => {
+          const ch = ALPHABET[idx];
+          const s = m + 1;
+          const prev = m === 0 ? 6 : blueIds[m - 1];
+          const isWrap = (prev === 0 && idx === 25);
+          if (!isWrap) {
+            arcs.push({ from: prev, to: idx, color: '#2563eb' });
+          }
+          const isFinal = s === 17;
+          const diffVal = 7 - s;
+
+          let txt;
+          if (isFinal) {
+            txt = hi
+              ? `<span class="text-blue-600">उत्तर: <strong>(B) P</strong>!</span> बायाँ − बायाँ = 7 − 17 = <strong>−10</strong>; ऋणात्मक होने पर +26 जोड़ा: <strong>−10 + 26 = 16 → P</strong>!`
+              : `<span class="text-blue-600">Answer: <strong>(B) P</strong>!</span> Left − Left = 7 − 17 = <strong>−10</strong>; add 26 when negative: <strong>−10 + 26 = 16 → P</strong>!`;
+          } else if (isWrap) {
+            txt = hi
+              ? `<span class="text-blue-600">A से पीछे गए → <strong>Z (26)</strong> पर घूम गए (Wrap)!</span> कदम <strong>−7 → Z</strong> (बाकी 10 कदम और)`
+              : `<span class="text-blue-600">Past A → <strong>Wraps to Z (26)</strong>!</span> Step <strong>−7 → Z</strong> (10 steps left)`;
+          } else {
+            txt = hi
+              ? `<span class="text-blue-600">बाएँ पीछे चल रहे हैं (⬅):</span> कदम <strong>−${s} → ${ch}</strong> (7 − ${s} = ${diffVal})`
+              : `<span class="text-blue-600">Walking BACK Left (⬅):</span> Step <strong>−${s} → ${ch}</strong> (7 − ${s} = ${diffVal})`;
+          }
+
+          steps.push({
+            phase: isFinal ? 3 : 2, activeIdx: idx, red: [...redIds], blue: blueIds.slice(0, m + 1), arcs: [...arcs],
+            pointer: isFinal ? `Ans: ${ch}` : (isWrap ? `A↩Z (−7)` : `−${s}`),
+            formula: isFinal
+              ? `7 − 17 = −10 → −10 + 26 = 16 → ${ch}`
+              : (diffVal <= 0 ? `7 − ${s} = ${diffVal} (+26 = ${diffVal + 26} → ${ch})` : `7 − ${s} = ${diffVal} → ${ch}`),
+            text: txt
+          });
+        });
+        return steps;
+      }
+
+      function buildMinusSteps(lang) {
+        const hi = lang === 'hi';
+        const steps = [{
+          phase: 0, activeIdx: null, red: [], blue: [], arcs: [], pointer: '', formula: '',
+          text: hi
+            ? 'देखें: अगर <strong>बाएँ से 10वें (J)</strong> के <strong>बाएँ 4था</strong> जाना हो तो <strong>माइनस (−)</strong> क्यों होता है? <strong>▶ चलाएँ</strong> दबाएँ।'
+            : 'See why <strong>Left → Left</strong> subtracts: 4th to the LEFT of 10th from Left (J). Tap <strong>▶ Play</strong>.'
+        }];
+
+        const redIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        const arcs = [];
+        redIds.forEach((idx, k) => {
+          const ch = ALPHABET[idx];
+          const c = k + 1;
+          if (k > 0) arcs.push({ from: redIds[k - 1], to: idx, color: '#dc2626' });
+          const isLast = c === 10;
+          steps.push({
+            phase: 1, activeIdx: idx, red: redIds.slice(0, k + 1), blue: [], arcs: [...arcs],
+            pointer: isLast ? `10 (${ch}) ★` : `${c}`,
+            formula: `${hi ? 'बाएँ से' : 'Left'}: ${c} → ${ch}`,
+            text: isLast
+              ? (hi
+                  ? `<span class="text-red-600">बाएँ से 10वाँ अक्षर = <strong>J</strong> मिला!</span> अब इसके <strong>बाएँ (⬅ वापस पीछे)</strong> 4 कदम चलना है!`
+                  : `<span class="text-red-600">Reached 10th from Left = <strong>J</strong>!</span> Now walk <strong>4 steps BACK Left (⬅)</strong>!`)
+              : (hi
+                  ? `<span class="text-red-600">बाएँ से आगे बढ़े (➡):</span> गिनती <strong>${c} → ${ch}</strong> (10 तक)`
+                  : `<span class="text-red-600">Moving from Left (➡):</span> Counting <strong>${c} → ${ch}</strong> (to 10th)`)
+          });
+        });
+
+        const blueIds = [8, 7, 6, 5];
+        blueIds.forEach((idx, m) => {
+          const ch = ALPHABET[idx];
+          const s = m + 1;
+          const prev = m === 0 ? 9 : blueIds[m - 1];
+          arcs.push({ from: prev, to: idx, color: '#2563eb' });
+          const isFinal = s === 4;
+          steps.push({
+            phase: isFinal ? 3 : 2, activeIdx: idx, red: [...redIds], blue: blueIds.slice(0, m + 1), arcs: [...arcs],
+            pointer: isFinal ? `Ans: ${ch}` : `−${s}`,
+            formula: isFinal ? `10 (L) − 4 (L) = 6 → ${ch}` : `10 − ${s} = ${idx + 1} (${ch})`,
+            text: isFinal
+              ? (hi
+                  ? `<span class="text-blue-600">उत्तर: <strong>F (6)</strong>!</span> वापस पीछे (⬅) आए, इसलिए <strong>बायाँ − बायाँ घट गया (10 − 4 = 6 → F)</strong>!`
+                  : `<span class="text-blue-600">Answer: <strong>F (6)</strong>!</span> Walked back (⬅), so <strong>Left − Left SUBTRACTED (10 − 4 = 6 → F)</strong>!`)
+              : (hi
+                  ? `<span class="text-blue-600">वापस बाएँ मुड़े (⬅):</span> कदम <strong>−${s} → ${ch}</strong> (स्थान ${idx + 1})`
+                  : `<span class="text-blue-600">Walking BACK Left (⬅):</span> Step <strong>−${s} → ${ch}</strong> (Pos ${idx + 1})`)
+          });
+        });
+        return steps;
+      }
+
+      function renderQuestionScreen() {
+        const c = COPY[state.lang];
+        const q = QUESTIONS[state.currentQ];
+        const qIdx = Q_ORDER.indexOf(state.currentQ);
+
+        document.getElementById('qHeaderSeries').textContent = c.series;
+        document.getElementById('qHeaderNum').textContent = state.lang === 'hi' ? q.numHi : q.numEn;
+        document.getElementById('switchLangFromQ').textContent = c.switchLang;
+        document.getElementById('qMainText').textContent = state.lang === 'hi' ? q.qHi : q.qEn;
+        document.getElementById('openSolutionLabel').textContent = c.openSol;
+        document.getElementById('prevQLabel').textContent = c.prevQ;
+        document.getElementById('nextQLabel').textContent = c.nextQ;
+
+        document.getElementById('prevQBtn').disabled = qIdx === 0;
+        document.getElementById('nextQBtn').disabled = qIdx === Q_ORDER.length - 1;
+
+        const map = { q1: 'selQ1Btn', q2: 'selQ2Btn', q4: 'selQ4Btn' };
+        Object.entries(map).forEach(([k, id]) => {
+          const btn = document.getElementById(id);
+          btn.className = k === state.currentQ
+            ? 'px-3 py-1 border-2 border-black bg-black text-white text-xs font-black cursor-pointer transition'
+            : 'px-3 py-1 border-2 border-black bg-white text-black hover:bg-neutral-100 text-xs font-black cursor-pointer transition';
+        });
+
+        const grid = document.getElementById('qOptionsGrid');
+        grid.innerHTML = '';
+        q.options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-4 py-3 border-2 border-black bg-white hover:bg-neutral-100 font-extrabold text-base sm:text-xl flex items-center justify-between cursor-pointer transition';
+          btn.innerHTML = `<span>(${opt.k}) &nbsp;${opt.v}</span><span class="mark text-xs font-black"></span>`;
+          btn.addEventListener('click', () => {
+            grid.querySelectorAll('button').forEach((b) => {
+              b.className = 'w-full text-left px-4 py-3 border-2 border-black bg-white hover:bg-neutral-100 font-extrabold text-base sm:text-xl flex items-center justify-between cursor-pointer transition';
+              b.querySelector('.mark').textContent = '';
+            });
+            if (opt.v === q.correct) {
+              btn.className = 'w-full text-left px-4 py-3 border-2 border-blue-600 bg-blue-50 text-blue-700 font-extrabold text-base sm:text-xl flex items-center justify-between cursor-pointer';
+              btn.querySelector('.mark').textContent = state.lang === 'hi' ? '✓ सही' : '✓ Correct';
+            } else {
+              btn.className = 'w-full text-left px-4 py-3 border-2 border-red-600 bg-red-50 text-red-700 font-extrabold text-base sm:text-xl flex items-center justify-between cursor-pointer';
+              btn.querySelector('.mark').textContent = state.lang === 'hi' ? '✗ गलत' : '✗ Wrong';
+            }
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function buildBoardTiles() {
+        const rowAM = document.getElementById('rowAM');
+        const rowNZ = document.getElementById('rowNZ');
+        rowAM.innerHTML = '';
+        rowNZ.innerHTML = '';
+
+        ALPHABET.forEach((ch, idx) => {
+          const div = document.createElement('div');
+          div.id = `t-${idx}`;
+          div.className = 'tile';
+          div.innerHTML = `
+            <span class="text-[9px] sm:text-[10px] font-extrabold opacity-75 leading-none">${idx + 1}</span>
+            <span class="text-sm sm:text-xl font-black leading-tight my-0.5">${ch}</span>
+            <span class="t-badge text-[8px] sm:text-[10px] font-black leading-none min-h-[11px]"></span>
+          `;
+          if (idx < 13) rowAM.appendChild(div);
+          else rowNZ.appendChild(div);
+        });
+      }
+
+      function drawArcs(arcs) {
+        const svg = document.getElementById('hopSvg');
+        const wrap = document.getElementById('boardWrapper');
+        svg.innerHTML = '';
+        if (!arcs || arcs.length === 0 || state.screen !== 'board') return;
+
+        const wRect = wrap.getBoundingClientRect();
+        if (wRect.width === 0) return;
+
+        arcs.forEach((arc, i) => {
+          const el1 = document.getElementById(`t-${arc.from}`);
+          const el2 = document.getElementById(`t-${arc.to}`);
+          if (!el1 || !el2) return;
+
+          const r1 = el1.getBoundingClientRect();
+          const r2 = el2.getBoundingClientRect();
+          const x1 = r1.left + r1.width / 2 - wRect.left;
+          const y1 = r1.top - wRect.top + 1;
+          const x2 = r2.left + r2.width / 2 - wRect.left;
+          const y2 = r2.top - wRect.top + 1;
+
+          if (Math.abs(y1 - y2) > 25) return;
+
+          const isBackward = arc.to < arc.from;
+          const arcLift = isBackward ? 25 : 17;
+          const cx = (x1 + x2) / 2;
+          const cy = Math.min(y1, y2) - arcLift;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);
+          path.setAttribute('stroke', arc.color);
+          path.setAttribute('stroke-width', i === arcs.length - 1 ? '3' : '2');
+          path.setAttribute('opacity', i === arcs.length - 1 ? '1' : '0.6');
+          path.setAttribute('class', 'hop-arc');
+          svg.appendChild(path);
+
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', String(x2));
+          dot.setAttribute('cy', String(y2));
+          dot.setAttribute('r', i === arcs.length - 1 ? '4' : '2.5');
+          dot.setAttribute('fill', arc.color);
+          svg.appendChild(dot);
+        });
+      }
+
+      function drawPointer(stepData) {
+        const badge = document.getElementById('pointerBadge');
+        const pill = document.getElementById('pointerPill');
+        const wrap = document.getElementById('boardWrapper');
+
+        if (stepData.activeIdx === null || state.screen !== 'board') {
+          badge.style.opacity = '0';
+          return;
+        }
+        const tile = document.getElementById(`t-${stepData.activeIdx}`);
+        if (!tile) return;
+
+        const wRect = wrap.getBoundingClientRect();
+        if (wRect.width === 0) return;
+        const tRect = tile.getBoundingClientRect();
+
+        pill.textContent = stepData.pointer;
+        pill.className = `px-2 py-0.5 ${stepData.phase === 1 ? 'bg-red-600' : 'bg-blue-600'} text-white text-[10px] sm:text-xs font-black border border-black whitespace-nowrap`;
+
+        const bW = badge.offsetWidth || 44;
+        const bH = badge.offsetHeight || 24;
+        const left = tRect.left + tRect.width / 2 - wRect.left - bW / 2;
+        const top = tRect.top - wRect.top - bH - 5;
+
+        badge.style.opacity = '1';
+        badge.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      }
+
+      function renderBoardStep(stepIdx) {
+        const max = state.steps.length - 1;
+        state.step = Math.max(0, Math.min(stepIdx, max));
+        const data = state.steps[state.step];
+
+        document.getElementById('stepPill').textContent = `${state.step} / ${max}`;
+        document.getElementById('prevBtn').disabled = state.step === 0;
+        document.getElementById('nextBtn').disabled = state.step === max;
+        document.getElementById('narrationText').innerHTML = data.text;
+
+        const fPill = document.getElementById('formulaPill');
+        if (data.formula) {
+          fPill.textContent = data.formula;
+          fPill.classList.remove('hidden', 'border-red-600', 'text-red-600', 'border-blue-600', 'text-blue-600');
+          if (data.phase === 1) fPill.classList.add('border-red-600', 'text-red-600');
+          else fPill.classList.add('border-blue-600', 'text-blue-600');
+        } else {
+          fPill.classList.add('hidden');
+        }
+
+        const redSet = new Set(data.red);
+        const blueSet = new Set(data.blue);
+        const anchorIdx = state.demoMode === 'minus' ? 9 : QUESTIONS[state.demoMode].anchorIdx;
+        const isSubtract = state.demoMode === 'minus' || state.demoMode === 'q4';
+
+        ALPHABET.forEach((ch, i) => {
+          const el = document.getElementById(`t-${i}`);
+          if (!el) return;
+          const b = el.querySelector('.t-badge');
+          el.className = 'tile';
+          let txt = '';
+
+          if (data.phase === 3 && i === data.activeIdx) {
+            el.classList.add('tile-blue-final');
+            txt = '★';
+          } else if (data.phase === 2 && i === data.activeIdx) {
+            el.classList.add('tile-blue-active');
+            const m = data.blue.indexOf(i) + 1;
+            txt = isSubtract ? `−${m}` : `+${m}`;
+          } else if (blueSet.has(i)) {
+            el.classList.add('tile-blue-soft');
+            const m = data.blue.indexOf(i) + 1;
+            txt = isSubtract ? `−${m}` : `+${m}`;
+          } else if (data.phase === 1 && i === data.activeIdx) {
+            el.classList.add('tile-red-active');
+            txt = `${data.red.indexOf(i) + 1}`;
+          } else if (i === anchorIdx && redSet.has(anchorIdx)) {
+            el.classList.add('tile-red-active');
+            txt = `★${data.red.indexOf(i) + 1}`;
+          } else if (redSet.has(i)) {
+            el.classList.add('tile-red-soft');
+            txt = `${data.red.indexOf(i) + 1}`;
+          }
+
+          if (b) b.textContent = txt;
+        });
+
+        requestAnimationFrame(() => {
+          drawArcs(data.arcs);
+          drawPointer(data);
+        });
+      }
+
+      function setupBoardMode(mode) {
+        stopPlay();
+        state.demoMode = mode;
+        if (QUESTIONS[mode]) state.currentQ = mode;
+        const c = COPY[state.lang];
+        const hi = state.lang === 'hi';
+
+        const bMap = { q1: 'boardQ1Btn', q2: 'boardQ2Btn', q4: 'boardQ4Btn' };
+        Object.entries(bMap).forEach(([k, id]) => {
+          const btn = document.getElementById(id);
+          btn.className = k === mode
+            ? 'px-2.5 py-0.5 border border-black bg-black text-white text-xs font-black cursor-pointer'
+            : 'px-2.5 py-0.5 border border-black bg-white text-black hover:bg-neutral-100 text-xs font-black cursor-pointer';
+        });
+
+        if (mode === 'minus') {
+          document.getElementById('boardModeTag').textContent = c.minusTag;
+          document.getElementById('boardQuestionLine').innerHTML = c.qMinusHtml;
+          document.getElementById('switchDemoBtn').textContent = c.toQBtn;
+          state.steps = buildMinusSteps(state.lang);
+        } else {
+          const q = QUESTIONS[mode];
+          document.getElementById('boardModeTag').textContent = hi ? q.tagHi : q.tagEn;
+          document.getElementById('boardQuestionLine').innerHTML = hi ? q.boardQHi : q.boardQEn;
+          document.getElementById('switchDemoBtn').textContent = c.toMinusBtn;
+          if (mode === 'q1') state.steps = buildQ1Steps(state.lang);
+          else if (mode === 'q2') state.steps = buildQ2Steps(state.lang);
+          else state.steps = buildQ4Steps(state.lang);
+        }
+
+        document.getElementById('switchLangFromBoard').textContent = c.switchLang;
+        document.getElementById('leftEndLabel').textContent = c.leftEnd;
+        document.getElementById('rightEndLabel').textContent = c.rightEnd;
+        document.getElementById('resetLabel').textContent = c.reset;
+        document.getElementById('playLabel').textContent = c.play;
+
+        renderBoardStep(0);
+      }
+
+      function stopPlay() {
+        state.isPlaying = false;
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+        document.getElementById('playIcon').textContent = '▶';
+        document.getElementById('playLabel').textContent = COPY[state.lang].play;
+      }
+
+      function startPlay() {
+        if (state.step >= state.steps.length - 1) {
+          renderBoardStep(0);
+        }
+        state.isPlaying = true;
+        document.getElementById('playIcon').textContent = '⏸';
+        document.getElementById('playLabel').textContent = COPY[state.lang].pause;
+
+        if (state.timerId) clearInterval(state.timerId);
+        if (state.step === 0) renderBoardStep(1);
+
+        const intervalMs = state.demoMode === 'q4' ? 560 : (state.demoMode === 'minus' ? 650 : 800);
+        state.timerId = setInterval(() => {
+          if (state.step < state.steps.length - 1) {
+            renderBoardStep(state.step + 1);
+          } else {
+            stopPlay();
+          }
+        }, intervalMs);
+      }
+
+      function showScreen(name) {
+        stopPlay();
+        state.screen = name;
+        ['pageLang', 'pageQuestion', 'pageBoard'].forEach((id) => {
+          document.getElementById(id).classList.remove('active');
+        });
+        if (name === 'lang') {
+          document.getElementById('pageLang').classList.add('active');
+        } else if (name === 'question') {
+          renderQuestionScreen();
+          document.getElementById('pageQuestion').classList.add('active');
+        } else if (name === 'board') {
+          document.getElementById('pageBoard').classList.add('active');
+          setupBoardMode(state.demoMode);
+        }
+      }
+
+      function toggleLanguage() {
+        state.lang = state.lang === 'hi' ? 'en' : 'hi';
+        if (state.screen === 'question') {
+          renderQuestionScreen();
+        } else if (state.screen === 'board') {
+          const savedStep = state.step;
+          setupBoardMode(state.demoMode);
+          renderBoardStep(savedStep);
+        }
+      }
+
+      document.getElementById('chooseHiBtn').addEventListener('click', () => {
+        state.lang = 'hi';
+        state.currentQ = 'q1';
+        state.demoMode = 'q1';
+        showScreen('question');
+      });
+      document.getElementById('chooseEnBtn').addEventListener('click', () => {
+        state.lang = 'en';
+        state.currentQ = 'q1';
+        state.demoMode = 'q1';
+        showScreen('question');
+      });
+
+      document.getElementById('selQ1Btn').addEventListener('click', () => { state.currentQ = 'q1'; renderQuestionScreen(); });
+      document.getElementById('selQ2Btn').addEventListener('click', () => { state.currentQ = 'q2'; renderQuestionScreen(); });
+      document.getElementById('selQ4Btn').addEventListener('click', () => { state.currentQ = 'q4'; renderQuestionScreen(); });
+
+      document.getElementById('prevQBtn').addEventListener('click', () => {
+        const i = Q_ORDER.indexOf(state.currentQ);
+        if (i > 0) { state.currentQ = Q_ORDER[i - 1]; renderQuestionScreen(); }
+      });
+      document.getElementById('nextQBtn').addEventListener('click', () => {
+        const i = Q_ORDER.indexOf(state.currentQ);
+        if (i < Q_ORDER.length - 1) { state.currentQ = Q_ORDER[i + 1]; renderQuestionScreen(); }
+      });
+
+      document.getElementById('switchLangFromQ').addEventListener('click', toggleLanguage);
+      document.getElementById('switchLangFromBoard').addEventListener('click', toggleLanguage);
+
+      document.getElementById('openSolutionBtn').addEventListener('click', () => {
+        state.demoMode = state.currentQ;
+        showScreen('board');
+      });
+      document.getElementById('backToQBtn').addEventListener('click', () => showScreen('question'));
+
+      document.getElementById('boardQ1Btn').addEventListener('click', () => setupBoardMode('q1'));
+      document.getElementById('boardQ2Btn').addEventListener('click', () => setupBoardMode('q2'));
+      document.getElementById('boardQ4Btn').addEventListener('click', () => setupBoardMode('q4'));
+
+      document.getElementById('playPauseBtn').addEventListener('click', () => {
+        if (state.isPlaying) stopPlay(); else startPlay();
+      });
+      document.getElementById('nextBtn').addEventListener('click', () => {
+        stopPlay();
+        if (state.step < state.steps.length - 1) renderBoardStep(state.step + 1);
+      });
+      document.getElementById('prevBtn').addEventListener('click', () => {
+        stopPlay();
+        if (state.step > 0) renderBoardStep(state.step - 1);
+      });
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        stopPlay();
+        renderBoardStep(0);
+      });
+
+      document.getElementById('switchDemoBtn').addEventListener('click', () => {
+        if (state.demoMode === 'minus') {
+          setupBoardMode(state.currentQ);
+        } else {
+          setupBoardMode('minus');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.screen === 'board' && state.steps[state.step]) {
+          drawArcs(state.steps[state.step].arcs);
+          drawPointer(state.steps[state.step]);
+        }
+      });
+
+      window.addEventListener('load', () => {
+        buildBoardTiles();
+        showScreen('lang');
+      });
+    })();
+  </script>
+</body>
+</html>

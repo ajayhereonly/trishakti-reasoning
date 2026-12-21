@@ -36,18 +36,19 @@
       number: 2,
       titleEn: 'Alphabet Series',
       titleHi: 'वर्णमाला श्रृंखला',
-      subtitleEn: 'Coming Soon',
-      subtitleHi: 'जल्द आ रहा है',
-      descriptionEn: 'This is the next chapter — classroom and extra practice questions will be added soon.',
-      descriptionHi: 'यह अगला अध्याय है — जल्द ही इसमें सभी क्लासरूम और एक्स्ट्रा प्रश्न जोड़े जाएंगे।',
-      status: 'coming_soon',
+      subtitleEn: '2D Horizontal Step-by-Step',
+      subtitleHi: '2D चरण-दर-चरण हल (Q.1, Q.2, Q.4)',
+      descriptionEn: 'Interactive 2D A–Z horizontal board with hop-arc animation, live teaching narration & Left→Left Minus demo (Q.1, Q.2, Q.4).',
+      descriptionHi: 'इंटरैक्टिव 2D A–Z बोर्ड, हॉप-आर्क एनीमेशन, चरण-दर-चरण व्याख्या और बायाँ→बायाँ माइनस डेमो (Q.1, Q.2, Q.4)।',
+      status: 'active',
       icon: '🔤',
-      accent: 'slate',
-      totalQuestions: null,
-      classroomQuestions: null,
-      extraQuestions: null,
-      sectionsCount: null,
-      mountModule: null
+      accent: 'emerald',
+      totalQuestions: 3,
+      classroomQuestions: 3,
+      extraQuestions: 0,
+      sectionsCount: 1,
+      mountModule: 'AlphabetSeriesChapter',
+      storageKeyPrefix: 'alpha_series_v1'
     }
   ];
 
